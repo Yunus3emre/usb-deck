@@ -1,6 +1,8 @@
 # Local configuration and logs
 Applications.json
 Applications.json.*
+Kisayollar.json
+Kisayollar.json.*
 *.log
 *.log.old
 .env
@@ -12,6 +14,7 @@ Applications.json.*
 *.pfx
 *.pem
 *.key
+*.password
 # Build output
 .build/
 **/bin/

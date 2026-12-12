@@ -6,5 +6,5 @@ if (-not (Test-Path $compiler)) { throw '.NET Framework C# compiler not found.' 
     "/out:$PSScriptRoot\Uygulamalar.exe" `
     /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
     /reference:System.Web.Extensions.dll /reference:Microsoft.CSharp.dll `
-    "$PSScriptRoot\AppEditor.cs" "$PSScriptRoot\AppIcons.cs"
+    "$PSScriptRoot\AppEditor.cs" "$PSScriptRoot\HotkeyEditor.cs" "$PSScriptRoot\Macro.cs" "$PSScriptRoot\AppIcons.cs"
 if ($LASTEXITCODE) { throw 'Application editor build failed.' }

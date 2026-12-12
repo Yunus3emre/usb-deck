@@ -29,10 +29,35 @@ namespace UsbDeck {
  [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
  interface IPolicy {void Slot1();void Slot2();void Slot3();void Slot4();void Slot5();void Slot6();void Slot7();void Slot8();void Slot9();void Slot10();void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)]string id,int role);}
  [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PolicyClient {}
- public sealed class AppInfo {public string Id;public string Name;public int Volume;public bool Muted;public int Sessions;}
+ // Icon is a short id for the program file's icon (see Mixer.IconPath); empty for system sounds.
+ public sealed class AppInfo {public string Id;public string Name;public string Icon;public int Volume;public bool Muted;public int Sessions;}
  public sealed class OutputInfo {public string Id;public string Name;public bool Selected;}
  public static class Mixer {
   [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropertyValue value);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool QueryFullProcessImageName(IntPtr process,uint flags,StringBuilder path,ref uint size);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+  // What a session's process is called on screen ("Google Chrome" rather than "chrome") and where its program is.
+  sealed class Program {public string Process,Name,Path;}
+  static readonly Dictionary<uint,Program> programs=new Dictionary<uint,Program>();
+  static readonly Dictionary<string,string> iconPaths=new Dictionary<string,string>();
+  static string ImagePath(uint pid){
+   IntPtr h=OpenProcess(0x1000,false,pid);if(h==IntPtr.Zero)return null; // PROCESS_QUERY_LIMITED_INFORMATION also works for most elevated processes
+   try{var path=new StringBuilder(1024);uint size=(uint)path.Capacity;return QueryFullProcessImageName(h,0,path,ref size)?path.ToString():null;}finally{CloseHandle(h);}
+  }
+  static Program Describe(uint pid,string process){
+   lock(programs){
+    Program known;if(programs.TryGetValue(pid,out known)&&known.Process==process)return known;
+    var p=new Program{Process=process,Name=process,Path=ImagePath(pid)};
+    if(p.Path!=null){try{FileVersionInfo info=FileVersionInfo.GetVersionInfo(p.Path);string d=(info.FileDescription??"").Trim(),product=(info.ProductName??"").Trim();
+     // Some programs describe themselves as "x64 helper" or leave it empty; the product name is the fallback.
+     if(d.Length>1&&d.Length<=40&&!d.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))p.Name=d;else if(product.Length>1&&product.Length<=40)p.Name=product;}catch(Exception){}}
+    if(programs.Count>256)programs.Clear();
+    programs[pid]=p;return p;
+   }
+  }
+  /** The program file whose icon has this id, as listed by Apps(); null when unknown. */
+  public static string IconPath(string icon){lock(iconPaths){string path;return iconPaths.TryGetValue(icon??"",out path)?path:null;}}
   static void Release(object o){if(o!=null&&Marshal.IsComObject(o))Marshal.ReleaseComObject(o);}
   static string Token(string value){using(var hash=SHA256.Create()){return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-","").ToLowerInvariant();}}
   static string DeviceId(IDevice device){string id;device.GetId(out id);return id;}
@@ -42,15 +67,15 @@ namespace UsbDeck {
   public static OutputInfo[] Outputs(){var result=new List<OutputInfo>();string current=Defaults()[1];Devices(delegate(IDevice d){string id=DeviceId(d);result.Add(new OutputInfo{Id=Token(id),Name=Name(d),Selected=id==current});});result.Sort(delegate(OutputInfo a,OutputInfo b){return String.Compare(a.Name,b.Name,StringComparison.CurrentCultureIgnoreCase);});return result.ToArray();}
   public static void SelectOutput(string token){string target=null;Devices(delegate(IDevice d){string id=DeviceId(d);if(Token(id)==token)target=id;});if(target==null)throw new InvalidOperationException("Output is no longer available");string[] before=Defaults();IPolicy p=null;try{p=(IPolicy)new PolicyClient();try{for(int role=0;role<3;role++)p.SetDefaultEndpoint(target,role);}catch{for(int role=0;role<3;role++){try{if(before[role]!=null)p.SetDefaultEndpoint(before[role],role);}catch{}}throw;}}finally{Release(p);}}
   public static void RestoreDefaults(string[] ids){if(ids.Length!=3)throw new ArgumentException();IPolicy p=null;try{p=(IPolicy)new PolicyClient();for(int i=0;i<3;i++)if(ids[i]!=null)p.SetDefaultEndpoint(ids[i],i);}finally{Release(p);}}
-  static void Sessions(Action<string,string,ISessionVolume> action){
+  static void Sessions(Action<string,Program,ISessionVolume> action){
    Devices(delegate(IDevice d){ISessionManager manager=null;ISessionEnumerator sessions=null;
     try{Guid iid=typeof(ISessionManager).GUID;object obj;d.Activate(ref iid,23,IntPtr.Zero,out obj);manager=(ISessionManager)obj;manager.GetSessionEnumerator(out sessions);int count;sessions.GetCount(out count);
-     for(int i=0;i<count;i++){object session=null;try{sessions.GetSession(i,out session);ISessionControl control=(ISessionControl)session;int state;control.GetState(out state);if(state==2)continue;uint pid;control.GetProcessId(out pid);string name="System Sounds";if(pid!=0){try{using(Process process=Process.GetProcessById((int)pid)){name=process.ProcessName;}}catch(ArgumentException){continue;}}action(Token(name.ToLowerInvariant()),name,(ISessionVolume)session);}catch(COMException){}finally{Release(session);}}
+     for(int i=0;i<count;i++){object session=null;try{sessions.GetSession(i,out session);ISessionControl control=(ISessionControl)session;int state;control.GetState(out state);if(state==2)continue;uint pid;control.GetProcessId(out pid);Program program=new Program{Process="System Sounds",Name="Sistem sesleri"};if(pid!=0){try{using(Process process=Process.GetProcessById((int)pid)){program=Describe(pid,process.ProcessName);}}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}}action(Token(program.Process.ToLowerInvariant()),program,(ISessionVolume)session);}catch(COMException){}finally{Release(session);}}
     }catch(COMException){}finally{Release(sessions);Release(manager);}
    });
   }
-  public static AppInfo[] Apps(){var groups=new Dictionary<string,AppInfo>();Sessions(delegate(string id,string name,ISessionVolume volume){float level;bool muted;volume.GetMasterVolume(out level);volume.GetMute(out muted);AppInfo app;if(!groups.TryGetValue(id,out app)){app=new AppInfo{Id=id,Name=name,Muted=true};groups.Add(id,app);}app.Volume=Math.Max(app.Volume,(int)Math.Round(level*100));app.Muted=app.Muted&&muted;app.Sessions++;});var result=new List<AppInfo>(groups.Values);result.Sort(delegate(AppInfo a,AppInfo b){return String.Compare(a.Name,b.Name,StringComparison.CurrentCultureIgnoreCase);});return result.ToArray();}
-  public static void SetApp(string token,int percent){if(percent<0||percent>100)throw new ArgumentOutOfRangeException();int changed=0;Sessions(delegate(string id,string name,ISessionVolume volume){if(id==token){Guid g=Guid.Empty;volume.SetMasterVolume(percent/100f,ref g);changed++;}});if(changed==0)throw new InvalidOperationException("Application audio session ended");}
-  public static void MuteApp(string token){AppInfo target=Array.Find(Apps(),delegate(AppInfo a){return a.Id==token;});if(target==null)throw new InvalidOperationException("Application audio session ended");int changed=0;Sessions(delegate(string id,string name,ISessionVolume volume){if(id==token){Guid g=Guid.Empty;volume.SetMute(!target.Muted,ref g);changed++;}});if(changed==0)throw new InvalidOperationException("Application audio session ended");}
+  public static AppInfo[] Apps(){var groups=new Dictionary<string,AppInfo>();Sessions(delegate(string id,Program program,ISessionVolume volume){float level;bool muted;volume.GetMasterVolume(out level);volume.GetMute(out muted);AppInfo app;if(!groups.TryGetValue(id,out app)){app=new AppInfo{Id=id,Name=program.Name,Icon="",Muted=true};groups.Add(id,app);}if(app.Icon.Length==0&&program.Path!=null){app.Icon=Token(program.Path.ToLowerInvariant()).Substring(0,16);lock(iconPaths){iconPaths[app.Icon]=program.Path;}}app.Volume=Math.Max(app.Volume,(int)Math.Round(level*100));app.Muted=app.Muted&&muted;app.Sessions++;});var result=new List<AppInfo>(groups.Values);result.Sort(delegate(AppInfo a,AppInfo b){return String.Compare(a.Name,b.Name,StringComparison.CurrentCultureIgnoreCase);});return result.ToArray();}
+  public static void SetApp(string token,int percent){if(percent<0||percent>100)throw new ArgumentOutOfRangeException();int changed=0;Sessions(delegate(string id,Program program,ISessionVolume volume){if(id==token){Guid g=Guid.Empty;volume.SetMasterVolume(percent/100f,ref g);changed++;}});if(changed==0)throw new InvalidOperationException("Application audio session ended");}
+  public static void MuteApp(string token){AppInfo target=Array.Find(Apps(),delegate(AppInfo a){return a.Id==token;});if(target==null)throw new InvalidOperationException("Application audio session ended");int changed=0;Sessions(delegate(string id,Program program,ISessionVolume volume){if(id==token){Guid g=Guid.Empty;volume.SetMute(!target.Muted,ref g);changed++;}});if(changed==0)throw new InvalidOperationException("Application audio session ended");}
  }
 }

@@ -25,7 +25,7 @@ New-Item -ItemType Directory -Force "$run\classes","$run\dex",(Split-Path $outpu
 $previousJavaHome = $env:JAVA_HOME
 try {
  $env:JAVA_HOME = $JavaHome
- & "$JavaHome\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath $android -d "$run\classes" "$PSScriptRoot\MainActivity.java"
+ & "$JavaHome\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath $android -d "$run\classes" (Get-ChildItem "$PSScriptRoot\*.java").FullName
  if ($LASTEXITCODE) { throw 'javac failed' }
  $classes = (Get-ChildItem "$run\classes" -Recurse -Filter *.class).FullName
  & "$tools\d8.bat" --min-api 19 --lib $android --output "$run\dex" $classes

@@ -12,17 +12,14 @@ Android **4.4 ve üzerini** hedefler. Proje, **Vestel e-tab 5 / Android 4.4.2** 
 
 | Sayfa | İşlev |
 | --- | --- |
-| **Favoriler** | En sık kullanılan en fazla 8 işlemi, uygulamayı veya ses çıkışını tek sayfada toplar. |
-| **Ses** | Ana sesi ayarlar; hoparlör ve varsayılan iletişim mikrofonunu kapatır/açar. Ses düğmelerine basılı tutulabilir. |
-| **Medya** | Önceki parça, oynat/duraklat ve sonraki parça komutlarını gönderir. |
-| **Kısayollar** | Kopyala, yapıştır, geri al ve ekran alıntısı komutlarını bilgisayardaki etkin pencereye uygular. |
-| **Uygulamalar** | Tarayıcı, Dosya Gezgini ve eklediğin uygulama/oyun kısayollarını ikonlarıyla gösterir ve açar. |
-| **Mikser** | Ses oturumu açmış uygulamaların sesini ayrı ayrı ayarlar veya susturur. |
-| **Çıkış** | Windows'un varsayılan ses çıkışını değiştirir. |
-| **Pano** | Metin pano geçmişini gösterir; seçilen metni bilgisayardaki etkin yazı alanına yapıştırır. |
-| **Durum** | İşlemci, RAM, GPU yükü ve sistem diskinin etkinliğini gösterir. |
+| **Ana sayfa** | Uygulama bu sayfayla açılır. Çalan parçayı (kapak, ad, sanatçı, ilerleme, önceki/oynat/sonraki), ses seviyesini ve hoparlör/mikrofon açma-kapama düğmelerini, işlemci, ekran kartı (kullanılan video belleğiyle), RAM ve disk etkinliği yüzdesini (diskin doluluk oranıyla birlikte) ve ağ hızını tek ekranda gösterir. Yük %75 üstünde sarı, %90 üstünde kırmızı görünür. Ekran alıntısı, Görev Yöneticisi, bilgisayarı kilitleme ve ses çıkışı için hızlı düğmeler vardır. Çalan parça bilgisi Spotify, tarayıcılar ve Windows'a medya bilgisini bildiren diğer oynatıcılarla çalışır (Windows 10 1809 ve üzeri). |
+| **Ses** | Bütün ses ayarları tek sayfada: ana ses (düğmelere basılı tutulabilir), hoparlör ve varsayılan iletişim mikrofonunu kapatıp açma, Windows'un varsayılan ses çıkışını seçme ve ses çıkaran her uygulamanın sesini ayrı ayarlama veya susturma. Uygulamalar ikonları ve okunur adlarıyla ("chrome" yerine "Google Chrome") listelenir. |
+| **Kısayollar** | Üstte kopyala, yapıştır, geri al, ekran alıntısı ve **kendi tanımladığın tuş kısayolları ve makrolar** bilgisayardaki etkin pencereye uygulanır. Altında tarayıcı, Dosya Gezgini ve eklediğin uygulama/oyun kısayolları ikonlarıyla durur; **Ekle** kutusu bilgisayardaki düzenleyiciyi açar. |
+| **Pano** | Metin pano geçmişini gösterir; seçilen metni bilgisayardaki etkin yazı alanına yapıştırır. Sık kullandığın metinleri sabitleyebilirsin. Parola, parola içeren komut, erişim anahtarı veya kart numarasına benzeyen metinler otomatik gizlenir; göz düğmesiyle her metni gizleyip gösterebilirsin. |
 
-Durum ekranındaki disk yüzdesi **doluluk değil, anlık etkinliktir**. Sıcaklık, oyun FPS'i ve internet trafik kartları bu sürümde yer almaz.
+Her sayfada üst satırda mikrofonun durumu görünür (yeşil açık, kırmızı kapalı; dokununca değişir). Sol alttaki **Güç** düğmesi bilgisayarı kilitler, uyku moduna alır, yeniden başlatır veya kapatır. Kilit dışındakiler bir kez daha onay ister; yeniden başlatma ve kapatma 20 saniye sonra gerçekleşir ve bu sürede başlıktaki kırmızı düğmeyle iptal edilebilir. Başlıktaki saate dokunmak veya tablete 10 dakika dokunmamak **saat modunu** açar: karartılmış ekranda büyük saat, tarih ve çalan parça. Ekrana dokununca kapanır; bu dokunuş altındaki düğmelere geçmez.
+
+Ana sayfadaki disk yüzdesi **doluluk değil, anlık etkinliktir**; doluluk oranı kutunun altında yazar. Sıcaklık ve oyun FPS'i bu sürümde gösterilmez.
 
 ## Gereksinimler
 
@@ -72,13 +69,20 @@ APK'yı tablete aktarıp dosya yöneticisinden de kurabilirsin; bu yöntemde And
 
 ### 4. Windows yardımcısını başlat
 
-1. Tablette **USB Deck** uygulamasını aç.
-2. Bilgisayarda **`windows\Baslat.vbs`** dosyasına çift tıkla.
+1. Bilgisayarda **`windows\Baslat.vbs`** dosyasına çift tıkla.
+2. Tablet USB ile bağlandığında yardımcı **USB Deck** uygulamasını kendisi açar ve tabletin ekranını uyandırır. Uygulama her bağlanmada bir kez açılır; sonra kapatırsan tablet çıkarılıp yeniden takılana kadar tekrar açılmaz.
 3. Tablette **USB bağlı** göstergesini bekle.
 
-Yardımcı arka planda PowerShell olarak çalışır. Bilgisayar yeniden başlatıldığında tekrar başlatılmalıdır; otomatik başlangıç veya Windows hizmeti kurulmaz.
+Yardımcı arka planda PowerShell olarak çalışır ve Windows'un sistem tepsisinde (saatin yanındaki simgeler) bir tablet simgesi gösterir: yeşil nokta bağlı, gri nokta bekliyor demektir. Simgeye sağ tıklayınca:
 
-Durdurmak için:
+- bağlantı durumunu görebilir,
+- **Uygulamaları düzenle**, **Kısayol tuşlarını düzenle** ve **Günlüğü aç** seçeneklerini kullanabilir,
+- **Windows açılınca başlat** ile yardımcının oturum açtığında kendiliğinden başlamasını açıp kapatabilir (Başlangıç klasörüne `USB Deck` kısayolu ekler veya siler),
+- **Çıkış** ile yardımcıyı kapatabilirsin.
+
+Proje klasörünü taşırsan **Windows açılınca başlat** seçeneğini kapatıp yeniden aç; kısayol eski konumu gösterir. Ekran kilidi PIN veya desenle korunuyorsa uygulama kilit ekranının üstünde açılır, kilit kaldırılmaz.
+
+Durdurmak için (önce yardımcıdan kendisinin kapanmasını ister, kapanmazsa zorla durdurur):
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Durdur.ps1
@@ -103,12 +107,21 @@ Alternatif olarak `USB_DECK_SERIAL` kullanıcı ortam değişkenini ayarlayarak 
 
 ## Uygulama ve oyun ekleme
 
-1. Tablette **Uygulamalar → Uygulamaları düzenle** düğmesine dokun veya bilgisayarda `windows\Uygulamalar.vbs` dosyasını aç.
+1. Tablette **Kısayollar → Uygulamaları düzenle** düğmesine (veya **Ekle** kutusuna) dokun veya bilgisayarda `windows\Uygulamalar.vbs` dosyasını aç.
 2. Açılan Windows penceresinde **Ekle** ile `.exe`, `.lnk` veya `.url` dosyasını seç.
 3. Adını ve sırasını düzenle; istersen PNG/ICO simgesi seç.
 4. **Kaydet** düğmesine bas. Liste tablette yenilenir.
 
 Steam ve diğer oyunlar için mevcut masaüstü/Başlat menüsü kısayolunu seçmek, oyunun başlatma parametrelerini korur. En fazla 48 özel uygulama eklenebilir. Kişisel liste `windows/Applications.json` içinde saklanır ve Git'e dahil edilmez. İlk açılışta tarayıcı, Dosyalar, Not Defteri ve Hesap Makinesi yer alır.
+
+## Kendi kısayolların ve makrolar
+
+1. Tablette **Kısayollar → Kısayol ekle** kutusuna dokun veya sistem tepsisindeki simgeden **Kısayol tuşlarını düzenle**'yi seç.
+2. **Yeni** ile bir kısayol oluştur ve adını yaz.
+3. Adım ekle: **Tuş** kutusuna tıklayıp kombinasyona bas (Ctrl, Shift ve Alt kendiliğinden işaretlenir; Win'i elle işaretle), **Metin** ile yazılacak bir metin veya **Bekle** ile milisaniye cinsinden bir bekleme ekle.
+4. **Kaydet** düğmesine bas; tablet birkaç saniye içinde güncellenir.
+
+Tek adımlı kısayol tablette tuş kombinasyonuyla (ör. `Ctrl + Shift + Esc`), çok adımlı olan "Makro · 3 adım" olarak görünür. En fazla 30 kısayol ve kısayol başına 20 adım eklenebilir; tek bekleme en fazla 5 saniye, beklemelerin toplamı en fazla 15 saniye olabilir. Bir makro çalışırken ikincisi başlatılmaz. Liste `windows/Kisayollar.json` içinde **düz metin** olarak saklanır ve Git'e dahil edilmez; metin adımlarına parola yazma.
 
 ## Nasıl çalışıyor?
 
@@ -123,18 +136,28 @@ flowchart LR
 
 Android uygulaması yalnızca `127.0.0.1:18765` üzerinde bir TCP sunucusu açar. Windows yardımcısı `adb forward tcp:18765 tcp:18765` ile bu porta ulaşır; durum bilgilerini JSON olarak gönderir ve tabletin seçtiği komutu alır. Bağlantı kesilince kontroller pasifleşir; yardımcı yeniden bağlanmayı dener.
 
-Ses işlemleri Windows Core Audio üzerinden, diğer işlemler tanımlı komutlar üzerinden gerçekleştirilir. Tablet arayüzünden serbest PowerShell komutu çalıştırma alanı yoktur. Uygulama açıkken tablet ekranı açık tutulur. Favoriler ve son sayfa seçimi tablette saklanır.
+Tabletteki bu port tabletteki diğer uygulamalara da açık olduğundan, iki taraf her bağlantıda önce birbirini doğrular:
+
+1. Tablet uygulaması ilk açılışta rastgele bir **USB anahtarı** üretir ve yalnızca kendisi saklar.
+2. Yardımcı bu anahtarı `adb shell content query --uri content://local.usbses.usb/key` ile okur. Anahtarı sunan bölüm Android'in `DUMP` izniyle korunur; bu izin ADB kabuğunda vardır, tablete kurulan uygulamalara verilemez.
+3. Anahtarın kendisi bağlantıdan hiç geçmez. Her iki taraf da yeni üretilen rastgele değerlerin HMAC-SHA256 imzasıyla anahtarı bildiğini kanıtlar.
+4. Yardımcı, karşı taraf doğrulanmadan durum bilgisi veya pano önizlemesi göndermez.
+
+Sürüm 7.1'den itibaren tablet uygulaması ve Windows yardımcısı **birlikte güncellenmelidir**; 7.0 ile 7.1 birbirine bağlanmaz.
+
+Ses işlemleri Windows Core Audio üzerinden, diğer işlemler tanımlı komutlar üzerinden gerçekleştirilir. Tablet arayüzünden serbest PowerShell komutu çalıştırma alanı yoktur. Uygulama açıkken tablet ekranı açık tutulur. Uygulama her açılışta Ana sayfa ile başlar.
 
 ## Pano ve kullanım notları
 
 - Önce bilgisayardaki hedef yazı alanına tıkla, sonra tablette pano kaydını seç. Seçilen metin panoya alınır ve **Ctrl+V** gönderilir; Enter gönderilmez.
-- Yalnızca metin desteklenir. Son 50 farklı metin bellekte tutulur; pano içeriği dosyaya veya uygulama günlüğüne yazılmaz. Önizlemeler yalnızca Pano sayfası açıkken gönderilir.
-- Windows pano geçmişi kapalıysa veya API erişilemiyorsa mevcut metin ve yardımcı açıkken kopyalanan yeni metinler gösterilebilir. **Kaldır**, Windows geçmişini değil USB Deck'in bellekteki listesini temizler.
+- Yalnızca metin desteklenir. Son 50 farklı metin bellekte tutulur; pano içeriği uygulama günlüğüne yazılmaz. Yalnızca **sabitlediğin** metinler (en fazla 20) yeniden başlatmadan sonra da kalsın diye `%LOCALAPPDATA%\UsbDeck\clipboard-pins.dat` dosyasında, Windows hesabına bağlı şifreleme (DPAPI) ile saklanır. Önizlemeler yalnızca Pano sayfası açıkken gönderilir; gizli metinlerin önizlemesi tablete hiç gönderilmez, metin yalnızca bilgisayarda yapıştırılır. Otomatik gizleme bir tahmindir: her parolayı yakalayamaz, bu yüzden hassas bir metni göz düğmesiyle kendin de gizleyebilirsin.
+- Windows pano geçmişi kapalıysa veya API erişilemiyorsa mevcut metin ve yardımcı açıkken kopyalanan yeni metinler gösterilebilir. Çöp kutusu düğmesi, Windows geçmişini değil USB Deck'in bellekteki listesini temizler.
 - Mikrofon düğmesi Windows'un varsayılan iletişim mikrofonunu etkiler. Discord/oyun içinde farklı mikrofon seçilmişse o aygıtın durumu değişmeyebilir.
-- Mikserde görünmesi için uygulamanın ses oturumu açması gerekir. Ses çıkışı değişimi, kendi çıkışı sabitlenmiş uygulamalara uygulanmayabilir.
-- GPU kullanımının görünmesi Windows sayaç desteğine bağlıdır. Veri alınamıyorsa yüzde yerine çizgi gösterilir.
+- **Ses** sayfasındaki uygulama listesinde görünmesi için uygulamanın ses oturumu açması gerekir. Ses çıkışı değişimi, kendi çıkışı sabitlenmiş uygulamalara uygulanmayabilir.
+- Ekran kartı kullanımının görünmesi Windows sayaç desteğine bağlıdır. Veri alınamıyorsa yüzde yerine çizgi gösterilir. Birden fazla ekran kartı varsa en yoğun çalışanın yüzdesi gösterilir.
+- Uyku, bilgisayarda hazırda bekletme açıksa Windows ayarına göre hazırda bekletmeye de geçebilir. Yeniden başlatma ve kapatma `shutdown.exe` ile istenir; Windows'un kendi uyarısı da görünür.
 - Klavye kısayolları etkin pencereye gider. Yönetici yetkili pencereler normal yetkili yardımcının tuşlarını kabul etmeyebilir.
-- USB hata ayıklamayı yalnızca güvendiğin bilgisayarlara yetkilendir. Pano ekranında özel metinler görünebilir. Bağlantı yerel ADB tüneline dayanır; uygulamanın ayrıca oturum açma veya kendi şifreleme katmanı yoktur.
+- USB hata ayıklamayı yalnızca güvendiğin bilgisayarlara yetkilendir. Pano ekranında özel metinler görünebilir. Bağlantı yerel ADB tüneline ve iki tarafın USB anahtarıyla karşılıklı doğrulamasına dayanır. Trafik ayrıca şifrelenmez; ADB'ye erişebilen bir bilgisayar programı anahtarı da okuyabilir.
 
 ## Kaynak koddan derleme
 
@@ -153,25 +176,21 @@ Anahtarı bir kez oluştur (parola etkileşimli sorulur):
 keytool -genkeypair -keystore usb-deck.keystore -alias usb-deck -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-PowerShell oturumunda anahtar parolasını alıp derle:
+Derle:
 
 ```powershell
-$secret = Read-Host 'Keystore parolası' -AsSecureString
-$env:USB_DECK_STORE_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
-try {
-    .\android\Build.ps1 -SigningKey .\usb-deck.keystore
-} finally {
-    Remove-Item Env:USB_DECK_STORE_PASSWORD -ErrorAction SilentlyContinue
-}
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\android\Build-Signed.ps1 -SigningKey .\usb-deck.keystore
 ```
 
-Anahtar parolası depo parolasından farklıysa `USB_DECK_KEY_PASSWORD` değişkenini de ayarla. SDK ve Java yollarını `-SdkPath` ve `-JavaHome` ile değiştirebilirsin; betik `ANDROID_HOME`, `ANDROID_SDK_ROOT` ve `JAVA_HOME` değişkenlerini destekler. Çıktı `downloads/USB-Ses.apk`, ara dosyalar `.build/` altındadır.
+İlk çalıştırmada parola sorulur ve anahtar dosyasıyla doğrulanır. İstersen parola, anahtarın yanına `usb-deck.keystore.password` adıyla Windows DPAPI ile şifrelenmiş olarak kaydedilir. Bu dosyayı yalnızca senin Windows hesabın, yalnızca bu bilgisayarda çözebilir; sonraki derlemelerde parola sorulmaz. Parolayı ayrıca bir parola yöneticisinde sakla: Windows yeniden kurulursa şifreli dosya açılamaz. Parolayı hiçbir betiğe veya komut satırına açık yazma.
 
-**Orijinal imza anahtarı bu depoda bulunmaz.** Kendi anahtarınla derlediğin APK, farklı anahtarla imzalanmış kurulumun üstüne yüklenemez. Bu durumda önce eski uygulamayı kaldırman gerekir; tabletteki favoriler ve uygulama ayarları silinir. Sonraki kendi sürümlerinde aynı anahtarı kullan.
+Parolayı kaydetmeden derlemek için `USB_DECK_STORE_PASSWORD` ortam değişkenini kendin ayarlayıp doğrudan `.\android\Build.ps1 -SigningKey …` çalıştırabilirsin. Anahtar parolası depo parolasından farklıysa `USB_DECK_KEY_PASSWORD` değişkenini de ayarla. SDK ve Java yollarını `-SdkPath` ve `-JavaHome` ile değiştirebilirsin; betik `ANDROID_HOME`, `ANDROID_SDK_ROOT` ve `JAVA_HOME` değişkenlerini destekler. Çıktı `downloads/USB-Ses.apk`, ara dosyalar `.build/` altındadır.
+
+**Orijinal imza anahtarı bu depoda bulunmaz.** Kendi anahtarınla derlediğin APK, farklı anahtarla imzalanmış kurulumun üstüne yüklenemez. Bu durumda önce eski uygulamayı kaldırman gerekir; tabletteki uygulama ayarları ve USB anahtarı silinir. Sonraki kendi sürümlerinde aynı anahtarı kullan.
 
 ### Windows uygulama düzenleyicisi
 
-Hazır `windows/Uygulamalar.exe` yalnızca uygulama kısayollarını düzenleyen penceredir. Arka plan bağlantısı `Bridge.ps1` ile yürütülür. Düzenleyiciyi yeniden derlemek için:
+Hazır `windows/Uygulamalar.exe` uygulama kısayollarını, `/kisayollar` parametresiyle açıldığında da tuş kısayollarını ve makroları düzenleyen penceredir. Arka plan bağlantısı `Bridge.ps1` ile yürütülür. Düzenleyiciyi yeniden derlemek için:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Build-Windows.ps1
@@ -200,6 +219,9 @@ README.md                Kurulum, kullanım ve geliştirme bilgileri
 | ADB sunucusu başlamıyor | Terminalde `adb kill-server` ardından `adb start-server` çalıştır. |
 | Yardımcı hemen kapanıyor | Konsoldan `Bridge.ps1` başlat; `windows/bridge.log` dosyasındaki son hatayı kontrol et. |
 | Uygulama düzenleyicisi açılmıyor | `Build-Windows.ps1` ile yeniden derle; `Uygulamalar.exe` diğer Windows dosyalarıyla aynı klasörde olmalı. |
+| Tablette "Bilgisayar yardımcısı eski" | `windows` klasörünü güncelle, `Durdur.ps1` ile durdurup `Baslat.vbs` ile yeniden başlat. |
+| Logda "USB Deck key unavailable" | Tablette 7.1 veya daha yeni APK'yı kur ve uygulamayı bir kez aç. |
+| Tablette "Bağlantı doğrulanamadı" | Yardımcıyı yeniden başlat. Sürerse tablette başka bir uygulama 18765 portunu kullanıyor olabilir. |
 | APK güncellemesi reddediliyor | İmza anahtarı uyumunu kontrol et; farklı imzalı APK'lar birbirinin üzerine kurulamaz. |
 
-Proje kişisel kullanım için geliştirilmiş bir araçtır; mevcut arayüz sürümü **7.0**'dır. Hata bildirirken Android/Windows sürümünü ve sorunu tekrarlama adımlarını ekleyebilirsin. Günlük veya ekran görüntüsü paylaşmadan önce pano metinlerini ve kişisel dosya yollarını temizle.
+Proje kişisel kullanım için geliştirilmiş bir araçtır; mevcut arayüz sürümü **7.9**'dur. Kurulu sürüm, tablet ekranında **USB DECK** yazısının yanında görünür. Hata bildirirken Android/Windows sürümünü ve sorunu tekrarlama adımlarını ekleyebilirsin. Günlük veya ekran görüntüsü paylaşmadan önce pano metinlerini ve kişisel dosya yollarını temizle.

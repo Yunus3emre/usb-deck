@@ -59,8 +59,15 @@ namespace UsbDeck {
   public static void Set(int percent){if(percent<0||percent>100)throw new ArgumentOutOfRangeException();using(var e=new Endpoint(false)){e.Level=percent/100f;}}
   public static void Toggle(bool microphone){using(var e=new Endpoint(microphone)){e.Muted=!e.Muted;}}
  }
+ // Sleep from the tablet's power panel (restart and shut down go through shutdown.exe, which can be cancelled).
+ public static class Power {
+  [DllImport("powrprof.dll",SetLastError=true)] static extern bool SetSuspendState(bool hibernate,bool force,bool disableWakeEvents);
+  public static void Sleep(){if(!SetSuspendState(false,false,false))throw new InvalidOperationException("Sleep failed");}
+ }
  public static class Keys {
   [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+  [DllImport("user32.dll")] static extern bool LockWorkStation();
+  public static void Lock(){if(!LockWorkStation())throw new InvalidOperationException("Lock failed");}
   public static void Tap(byte key){keybd_event(key,0,0,UIntPtr.Zero);keybd_event(key,0,2,UIntPtr.Zero);}
   public static void Shortcut(byte key){keybd_event(0x11,0,0,UIntPtr.Zero);try{Tap(key);}finally{keybd_event(0x11,0,2,UIntPtr.Zero);}}
   public static void Screenshot(){keybd_event(0x5B,0,0,UIntPtr.Zero);keybd_event(0x10,0,0,UIntPtr.Zero);try{Tap(0x53);}finally{keybd_event(0x10,0,2,UIntPtr.Zero);keybd_event(0x5B,0,2,UIntPtr.Zero);}}

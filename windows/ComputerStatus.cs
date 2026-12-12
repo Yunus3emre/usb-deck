@@ -10,9 +10,9 @@ namespace UsbDeck {
  public sealed class StatusSnapshot {
   public int Cpu=-1, Ram=-1, Disk=-1, Gpu=-1;
   public double RamUsed, RamTotal, DiskFree, DiskTotal;
-  public string CpuName="", GpuName="", Drive="", Clock="", Uptime="";
+  public string CpuName="", GpuName="", Drive="", Clock="", Date="", Uptime=""; // Date: "12 Aralik Cumartesi", for the tablet header (its own calendar may be wrong)
   public long SampleTime;
-  public double DiskRead=-1,DiskWrite=-1,Download=-1,Upload=-1;
+  public double DiskRead=-1,DiskWrite=-1,Download=-1,Upload=-1,GpuMemory=-1; // GpuMemory: GB of dedicated video memory in use
  }
  public static class ComputerStatus {
   [StructLayout(LayoutKind.Sequential)] struct Memory {public uint Length,Load;public ulong Total,Available,PageTotal,PageAvailable,VirtualTotal,VirtualAvailable,Extended;}
@@ -45,8 +45,9 @@ namespace UsbDeck {
     var totals=new Dictionary<string,double>();
     using(var q=new ManagementObjectSearcher("SELECT Name,UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"))using(var rows=q.Get())foreach(ManagementObject r in rows){using(r){string name=Convert.ToString(r["Name"]);int start=name.IndexOf("luid_");if(start<0)continue;string key=name.Substring(start);double value=Convert.ToDouble(r["UtilizationPercentage"]);double old;totals.TryGetValue(key,out old);totals[key]=old+value;}}
     if(totals.Count>0){double max=0;foreach(double value in totals.Values)max=Math.Max(max,value);s.Gpu=(int)Math.Min(100,Math.Round(max));}gpuFailures=0;
+    try{using(var q=new ManagementObjectSearcher("SELECT DedicatedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory"))using(var rows=q.Get())foreach(ManagementObject r in rows){using(r){s.GpuMemory=Math.Max(s.GpuMemory,Convert.ToDouble(r["DedicatedUsage"])/1073741824);}}}catch{}
    }catch{gpuFailures++;nextGpu=DateTime.UtcNow.AddSeconds(gpuFailures>2?60:5);}}
-   var up=TimeSpan.FromMilliseconds(GetTickCount64());s.Uptime=((int)up.TotalDays)+"d "+up.Hours+"h "+up.Minutes+"m";s.Clock=DateTime.Now.ToString("HH:mm");s.SampleTime=DateTime.UtcNow.Ticks;
+   var up=TimeSpan.FromMilliseconds(GetTickCount64());s.Uptime=((int)up.TotalDays)+"d "+up.Hours+"h "+up.Minutes+"m";s.Clock=DateTime.Now.ToString("HH:mm");s.Date=DateTime.Now.ToString("d MMMM dddd",new System.Globalization.CultureInfo("tr-TR"));s.SampleTime=DateTime.UtcNow.Ticks;
    lock(gate)latest=s;
   }catch{}finally{Interlocked.Exchange(ref busy,0);}}
  }
