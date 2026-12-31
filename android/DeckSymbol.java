@@ -49,6 +49,7 @@ final class DeckSymbol extends Drawable {
   }else if(kind.equals("PIN")){line(8,3,16,3);line(9,3,9,9,6,14,18,14,15,9,15,3);line(12,14,12,21);
   }else if(kind.equals("EYE")||kind.equals("EYE_OFF")){Path eye=new Path();eye.moveTo(2,12);eye.quadTo(12,2,22,12);eye.quadTo(12,22,2,12);eye.close();c.drawPath(eye,p);c.drawCircle(12,12,3.2f,p);if(kind.equals("EYE_OFF"))line(4,4,20,20);
   }else if(kind.equals("USB")){line(12,18,12,4);line(9,7,12,4,15,7);line(12,15,7,11.5f,7,10);c.drawCircle(7,8.4f,1.6f,p);line(12,12.5f,17,9.5f,17,8);rect(15.5f,5,18.5f,8);c.drawCircle(12,20,2,p);
+  }else if(kind.equals("WIFI")){for(int i=1;i<4;i++){float r=i*5.2f;c.drawArc(new RectF(12-r,18-r,12+r,18+r),-135,90,false,p);}c.drawCircle(12,18,.6f,p);
   }else if(kind.equals("KEYBOARD")){c.drawRoundRect(new RectF(2,6,22,18),2,2,p);for(int i=0;i<4;i++){float x=6+i*4;line(x,10,x+.01f,10);line(x,13,x+.01f,13);}line(8,15.5f,16,15.5f);
   }else if(kind.equals("BOLT")){line(13,2,4,14,12,14,11,22,20,10,12,10,13,2);
   }else if(kind.equals("POWER")){c.drawArc(new RectF(4,5,20,21),-60,300,false,p);line(12,2,12,11);

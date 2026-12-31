@@ -1,8 +1,8 @@
 # USB Deck
 
-**Eski Android tabletini, USB üzerinden çalışan bir Windows kontrol paneline dönüştür.**
+**Eski Android tabletini USB'den, telefonunu Wi-Fi'dan çalışan bir Windows kontrol paneline dönüştür.**
 
-USB Deck; bilgisayarın sesini ayarlamak, uygulama açmak, medya oynatmayı yönetmek ve sistem kullanımını izlemek için tasarlanmış sade bir tablet uygulamasıdır. Kablosuz ağ, root veya ücretli bir servis gerektirmez. Android uygulaması ile Windows yardımcısı USB kablosu üzerinden haberleşir.
+USB Deck; bilgisayarın sesini ayarlamak, uygulama açmak, medya oynatmayı yönetmek ve sistem kullanımını izlemek için tasarlanmış sade bir tablet ve telefon uygulamasıdır. Root veya ücretli bir servis gerektirmez. Android uygulaması ile Windows yardımcısı USB kablosu veya aynı yerel ağ üzerinden haberleşir. İkisi birlikte kullanılabilir: tablet kabloda dururken telefon Wi-Fi'dan komut gönderebilir.
 
 Android **4.4 ve üzerini** hedefler. Proje, **Vestel e-tab 5 / Android 4.4.2** üzerinde geliştirilmiştir. Diğer cihazlarda USB sürücüsü ve üreticinin Android sürümüne göre farklılıklar olabilir.
 
@@ -24,7 +24,7 @@ Ana sayfadaki disk yüzdesi **doluluk değil, anlık etkinliktir**; doluluk oran
 ## Gereksinimler
 
 - Windows 10 veya Windows 11; Windows PowerShell **5.1** ve .NET Framework **4.8** önerilir. Yardımcı Windows API'lerini kullandığından macOS/Linux bilgisayarlar desteklenmez.
-- Android 4.4+ tablet/telefon ve veri aktarabilen USB kablosu. Arayüz yatay tablet ekranına göre tasarlanmıştır.
+- Android 4.4+ tablet/telefon ve veri aktarabilen USB kablosu. Tablette arayüz yataydır; telefonda dikey, sekmeler alttadır. Yalnızca Wi-Fi kullanacaksan kablo ve USB hata ayıklama gerekmez.
 - [Android SDK Platform-Tools / ADB](https://developer.android.com/tools/releases/platform-tools).
 - Tablette geliştirici seçenekleri ve **USB hata ayıklama** açık olmalıdır. Windows'ta cihazın USB sürücüsü gerekebilir.
 
@@ -73,9 +73,27 @@ APK'yı tablete aktarıp dosya yöneticisinden de kurabilirsin; bu yöntemde And
 2. Tablet USB ile bağlandığında yardımcı **USB Deck** uygulamasını kendisi açar ve tabletin ekranını uyandırır. Uygulama her bağlanmada bir kez açılır; sonra kapatırsan tablet çıkarılıp yeniden takılana kadar tekrar açılmaz.
 3. Tablette **USB bağlı** göstergesini bekle.
 
+### 5. Telefonu Wi-Fi ile bağla (isteğe bağlı)
+
+1. `downloads/USB-Ses.apk` dosyasını telefona gönderip kur.
+2. Telefonu bilgisayarla **aynı ağa** bağla. Bilgisayar modeme kabloyla (Ethernet) bağlı olabilir.
+3. Telefonda USB Deck'i aç ve **Eşleştirme kodunu göster**'e dokun.
+4. Bilgisayarda saatin yanındaki USB Deck simgesine sağ tıkla, **Telefon veya tablet ekle (Wi-Fi)…** seçeneğini aç ve kodu yaz.
+
+Eşleştirme bir kez yapılır; sonra uygulamayı telefonda açman yeterlidir, birkaç saniyede bağlanır.
+
+- Telefon ve tablet **aynı anda** bağlı kalabilir. En fazla 8 cihaz hatırlanır; aynı simgedeki **Wi-Fi cihazları** listesinden kaldırabilirsin.
+- USB ile bağlanan tablet de listeye kendiliğinden eklenir: aynı ağdaysa kablo çıkınca Wi-Fi'a geçer, kablo takılınca USB'ye döner.
+- Uygulama ağı yalnızca **ekranda açıkken** dinler. Başka uygulamaya geçince veya ekran kilitlenince bağlantı kapanır.
+- Windows Güvenlik Duvarı'nda izin açmak gerekmez, çünkü bağlantıyı hep bilgisayar kurar.
+- Misafir ağları ve "istemci yalıtımı" (AP isolation) açık ağlar cihazların birbirini görmesini engeller; orada çalışmaz.
+
+### Yardımcı ve sistem tepsisi
+
 Yardımcı arka planda PowerShell olarak çalışır ve Windows'un sistem tepsisinde (saatin yanındaki simgeler) bir tablet simgesi gösterir: yeşil nokta bağlı, gri nokta bekliyor demektir. Simgeye sağ tıklayınca:
 
 - bağlantı durumunu görebilir,
+- Wi-Fi ile **telefon veya tablet ekleyebilir**, eklediklerini kaldırabilir,
 - **Uygulamaları düzenle**, **Kısayol tuşlarını düzenle** ve **Günlüğü aç** seçeneklerini kullanabilir,
 - **Windows açılınca başlat** ile yardımcının oturum açtığında kendiliğinden başlamasını açıp kapatabilir (Başlangıç klasörüne `USB Deck` kısayolu ekler veya siler),
 - **Çıkış** ile yardımcıyı kapatabilirsin.
@@ -96,7 +114,7 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\windows\Bridge.ps
 
 ### Birden fazla Android cihazı varsa
 
-Yardımcı tek yetkilendirilmiş cihazı otomatik seçer. Birden fazla cihaz veya emülatör bağlıysa yanlış cihaza bağlanmamak için seçim bekler:
+Bu bölüm yalnızca USB içindir. Yardımcı tek yetkilendirilmiş cihazı otomatik seçer. Birden fazla cihaz veya emülatör bağlıysa yanlış cihaza bağlanmamak için seçim bekler:
 
 ```powershell
 adb devices
@@ -128,13 +146,14 @@ Tek adımlı kısayol tablette tuş kombinasyonuyla (ör. `Ctrl + Shift + Esc`),
 ```mermaid
 flowchart LR
     T[Android USB Deck] <-->|USB / ADB port yönlendirme| B[Windows Bridge.ps1]
+    T <-->|Wi-Fi / şifreli TCP| B
     B --> A[Windows ses API'leri]
     B --> K[Medya ve klavye komutları]
     B --> P[Pano ve uygulama kısayolları]
     B --> S[Sistem kullanım sayaçları]
 ```
 
-Android uygulaması yalnızca `127.0.0.1:18765` üzerinde bir TCP sunucusu açar. Windows yardımcısı `adb forward tcp:18765 tcp:18765` ile bu porta ulaşır; durum bilgilerini JSON olarak gönderir ve tabletin seçtiği komutu alır. Bağlantı kesilince kontroller pasifleşir; yardımcı yeniden bağlanmayı dener.
+**USB:** Android uygulaması `127.0.0.1:18765` üzerinde yalnızca tabletin içinden erişilen bir TCP sunucusu açar. Windows yardımcısı `adb forward tcp:18765 tcp:18765` ile bu porta ulaşır; durum bilgilerini JSON olarak gönderir ve tabletin seçtiği komutu alır. Bağlantı kesilince kontroller pasifleşir; yardımcı yeniden bağlanmayı dener.
 
 Tabletteki bu port tabletteki diğer uygulamalara da açık olduğundan, iki taraf her bağlantıda önce birbirini doğrular:
 
@@ -143,7 +162,15 @@ Tabletteki bu port tabletteki diğer uygulamalara da açık olduğundan, iki tar
 3. Anahtarın kendisi bağlantıdan hiç geçmez. Her iki taraf da yeni üretilen rastgele değerlerin HMAC-SHA256 imzasıyla anahtarı bildiğini kanıtlar.
 4. Yardımcı, karşı taraf doğrulanmadan durum bilgisi veya pano önizlemesi göndermez.
 
-Sürüm 7.1'den itibaren tablet uygulaması ve Windows yardımcısı **birlikte güncellenmelidir**; 7.0 ile 7.1 birbirine bağlanmaz.
+**Wi-Fi:** Uygulama ekrandayken TCP `18766` portunda yerel ağdan gelen bağlantıyı da kabul eder.
+
+1. Eşleştirme kodu 80 bitlik rastgele bir değerdir ve anahtar ondan üretilir. Kod bilgisayara elle yazılır (veya anahtar USB'den okunur); ağdan hiç geçmez. Bilgisayarda Windows hesabına bağlı şifrelemeyle (DPAPI) `%LOCALAPPDATA%\UsbDeck\wifi-devices.dat` içinde saklanır.
+2. Yardımcı, cihazı önce son bilinen adresinde, sonra UDP `18766` yayınıyla ağda arar. Cihaz yalnızca anahtarı bilen aramaya cevap verir.
+3. İki taraf USB'deki gibi birbirini doğrular. Sonrasında **bütün trafik şifrelenir** (AES-256-CBC + HMAC-SHA256, her bağlantıda yeni oturum anahtarları). Değiştirilen veya tekrar gönderilen veri bağlantıyı kapatır.
+
+Her cihaz ayrı bir iş parçacığında beklenir; telefonun ağı kesilince tablet etkilenmez. Kodu gören biri aynı ağdan telefonun yerine geçebilir, bu yüzden kodu paylaşma.
+
+Sürüm 7.1'den itibaren tablet uygulaması ve Windows yardımcısı **birlikte güncellenmelidir**; 7.0 ile 7.1 birbirine bağlanmaz. Wi-Fi için iki tarafta da 8.0 gerekir.
 
 Ses işlemleri Windows Core Audio üzerinden, diğer işlemler tanımlı komutlar üzerinden gerçekleştirilir. Tablet arayüzünden serbest PowerShell komutu çalıştırma alanı yoktur. Uygulama açıkken tablet ekranı açık tutulur. Uygulama her açılışta Ana sayfa ile başlar.
 
@@ -157,7 +184,7 @@ Ses işlemleri Windows Core Audio üzerinden, diğer işlemler tanımlı komutla
 - Ekran kartı kullanımının görünmesi Windows sayaç desteğine bağlıdır. Veri alınamıyorsa yüzde yerine çizgi gösterilir. Birden fazla ekran kartı varsa en yoğun çalışanın yüzdesi gösterilir.
 - Uyku, bilgisayarda hazırda bekletme açıksa Windows ayarına göre hazırda bekletmeye de geçebilir. Yeniden başlatma ve kapatma `shutdown.exe` ile istenir; Windows'un kendi uyarısı da görünür.
 - Klavye kısayolları etkin pencereye gider. Yönetici yetkili pencereler normal yetkili yardımcının tuşlarını kabul etmeyebilir.
-- USB hata ayıklamayı yalnızca güvendiğin bilgisayarlara yetkilendir. Pano ekranında özel metinler görünebilir. Bağlantı yerel ADB tüneline ve iki tarafın USB anahtarıyla karşılıklı doğrulamasına dayanır. Trafik ayrıca şifrelenmez; ADB'ye erişebilen bir bilgisayar programı anahtarı da okuyabilir.
+- USB hata ayıklamayı yalnızca güvendiğin bilgisayarlara yetkilendir. Pano ekranında özel metinler görünebilir. Bağlantı yerel ADB tüneline ve iki tarafın USB anahtarıyla karşılıklı doğrulamasına dayanır. USB trafiği ayrıca şifrelenmez (kablodan çıkmaz), Wi-Fi trafiği şifrelenir. ADB'ye erişebilen bir bilgisayar programı anahtarı da okuyabilir.
 
 ## Kaynak koddan derleme
 
@@ -186,7 +213,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\android\Build-Signed.p
 
 Parolayı kaydetmeden derlemek için `USB_DECK_STORE_PASSWORD` ortam değişkenini kendin ayarlayıp doğrudan `.\android\Build.ps1 -SigningKey …` çalıştırabilirsin. Anahtar parolası depo parolasından farklıysa `USB_DECK_KEY_PASSWORD` değişkenini de ayarla. SDK ve Java yollarını `-SdkPath` ve `-JavaHome` ile değiştirebilirsin; betik `ANDROID_HOME`, `ANDROID_SDK_ROOT` ve `JAVA_HOME` değişkenlerini destekler. Çıktı `downloads/USB-Ses.apk`, ara dosyalar `.build/` altındadır.
 
-**Orijinal imza anahtarı bu depoda bulunmaz.** Kendi anahtarınla derlediğin APK, farklı anahtarla imzalanmış kurulumun üstüne yüklenemez. Bu durumda önce eski uygulamayı kaldırman gerekir; tabletteki uygulama ayarları ve USB anahtarı silinir. Sonraki kendi sürümlerinde aynı anahtarı kullan.
+**Orijinal imza anahtarı bu depoda bulunmaz.** Kendi anahtarınla derlediğin APK, farklı anahtarla imzalanmış kurulumun üstüne yüklenemez. Bu durumda önce eski uygulamayı kaldırman gerekir; tabletteki uygulama ayarları ve USB anahtarı silinir; Wi-Fi için yeniden eşleştir. Sonraki kendi sürümlerinde aynı anahtarı kullan.
 
 ### Windows uygulama düzenleyicisi
 
@@ -216,6 +243,7 @@ README.md                Kurulum, kullanım ve geliştirme bilgileri
 | Cihaz listede yok | Veri kablosunu, USB hata ayıklamayı ve cihazın Windows sürücüsünü kontrol et. |
 | `unauthorized` / `offline` | Tableti aç, izin isteğini onayla; gerekirse USB bağlantısını yeniden kur. |
 | USB bağlı görünmüyor | Tablette uygulama açık olmalı; `Bridge.ps1` çalışmalı. Birden fazla cihaz varsa `-Serial` kullan. |
+| Telefon Wi-Fi ile bağlanmıyor | İki tarafta da 8.0 olmalı, uygulama telefonda ekranda açık olmalı ve telefon aynı ağda olmalı (misafir ağı değil). Sürerse cihazı **Wi-Fi cihazları** listesinden kaldırıp yeniden ekle. |
 | ADB sunucusu başlamıyor | Terminalde `adb kill-server` ardından `adb start-server` çalıştır. |
 | Yardımcı hemen kapanıyor | Konsoldan `Bridge.ps1` başlat; `windows/bridge.log` dosyasındaki son hatayı kontrol et. |
 | Uygulama düzenleyicisi açılmıyor | `Build-Windows.ps1` ile yeniden derle; `Uygulamalar.exe` diğer Windows dosyalarıyla aynı klasörde olmalı. |
@@ -224,4 +252,4 @@ README.md                Kurulum, kullanım ve geliştirme bilgileri
 | Tablette "Bağlantı doğrulanamadı" | Yardımcıyı yeniden başlat. Sürerse tablette başka bir uygulama 18765 portunu kullanıyor olabilir. |
 | APK güncellemesi reddediliyor | İmza anahtarı uyumunu kontrol et; farklı imzalı APK'lar birbirinin üzerine kurulamaz. |
 
-Proje kişisel kullanım için geliştirilmiş bir araçtır; mevcut arayüz sürümü **7.9**'dur. Kurulu sürüm, tablet ekranında **USB DECK** yazısının yanında görünür. Hata bildirirken Android/Windows sürümünü ve sorunu tekrarlama adımlarını ekleyebilirsin. Günlük veya ekran görüntüsü paylaşmadan önce pano metinlerini ve kişisel dosya yollarını temizle.
+Proje kişisel kullanım için geliştirilmiş bir araçtır; mevcut arayüz sürümü **8.0**'dır. Kurulu sürüm, tablet ekranında **USB DECK** yazısının yanında görünür. Hata bildirirken Android/Windows sürümünü ve sorunu tekrarlama adımlarını ekleyebilirsin. Günlük veya ekran görüntüsü paylaşmadan önce pano metinlerini ve kişisel dosya yollarını temizle.

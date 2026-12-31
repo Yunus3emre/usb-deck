@@ -36,8 +36,8 @@ final class ClipboardPage extends Page {
 
  void build(LinearLayout body,LinearLayout tools){
   listed=signature();
-  String hint=!a.connected?"USB bağlantısı bekleniyor":a.historyStatus.equals("loading")?"Windows pano geçmişi yükleniyor…":a.historyStatus.equals("enabled")?"Önce bilgisayarda yazı alanına tıkla, sonra buradaki metne dokun":"Windows geçmişine erişilemiyor · Yardımcı açıkken kopyaladığın metinler görünür";
-  TextView caption=a.text(body,14,MainActivity.MUTED,1);caption.setText(hint);caption.setPadding(a.dp(6),0,0,a.dp(4));
+  String hint=!a.connected?"Bilgisayar bağlantısı bekleniyor":a.historyStatus.equals("loading")?"Windows pano geçmişi yükleniyor…":a.historyStatus.equals("enabled")?"Önce bilgisayarda yazı alanına tıkla, sonra buradaki metne dokun":"Windows geçmişine erişilemiyor · Yardımcı açıkken kopyaladığın metinler görünür";
+  TextView caption=a.text(body,a.phone?13:14,MainActivity.MUTED,a.phone?2:1);caption.setText(hint);caption.setPadding(a.dp(6),0,0,a.dp(4));
   scroll=new ScrollView(a);LinearLayout list=new LinearLayout(a);list.setOrientation(1);scroll.addView(list);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   if(a.clips.length()==0){TextView empty=a.label("Kopyaladığın metinler burada görünecek.\nBilgisayarda bir metin seçip Ctrl + C yap.",19);empty.setTextColor(MainActivity.MUTED);empty.setPadding(0,a.dp(60),0,0);list.addView(empty);return;}
   // The bridge lists pinned items first.
@@ -53,19 +53,20 @@ final class ClipboardPage extends Page {
  private void row(LinearLayout list,JSONObject c,int index){
   String id=c.optString("Id");boolean pinned=c.optBoolean("Pinned"),hidden=c.optBoolean("Hidden");int length=c.optInt("Length");
   LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,a.dp(84));rp.setMargins(0,0,0,a.dp(8));list.addView(row,rp);
+  int size=a.phone?44:64;
   Button paste=a.button(row,"","CLIP:"+id,pinned?MainActivity.tint(accent()):MainActivity.TILE);a.symbol(paste,hidden?"LOCK":"PASTE",22,false);
-  paste.setTextSize(16);paste.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);paste.setPadding(a.dp(18),a.dp(4),a.dp(18),a.dp(4));paste.setMaxLines(2);paste.setEllipsize(TextUtils.TruncateAt.END);
+  paste.setTextSize(a.phone?14:16);paste.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);int side=a.dp(a.phone?12:18);paste.setPadding(side,a.dp(4),side,a.dp(4));paste.setMaxLines(2);paste.setEllipsize(TextUtils.TruncateAt.END);
   if(hidden){
    // "Gizli metin" and, smaller and muted, why it is hidden and how long it is.
    String head="Gizli metin",detail=reason(c.optString("Kind"))+" · "+length+" karakter";SpannableString s=new SpannableString(head+"\n"+detail);
    s.setSpan(new RelativeSizeSpan(.8f),head.length()+1,s.length(),0);s.setSpan(new ForegroundColorSpan(MainActivity.MUTED),head.length()+1,s.length(),0);paste.setText(s);
    paste.setContentDescription("Gizli pano kaydı "+(index+1)+" · yapıştır");
   }else{paste.setText(c.optString("Preview"));paste.setContentDescription("Pano kaydı "+(index+1)+", "+length+" karakter · yapıştır");}
-  Button pin=a.iconButton(row,"CLIPPIN:"+id,"PIN",64,pinned?MainActivity.tint(accent()):MainActivity.BG,pinned?"Sabitlemeyi kaldır":"Sabitle");
+  Button pin=a.iconButton(row,"CLIPPIN:"+id,"PIN",size,pinned?MainActivity.tint(accent()):MainActivity.BG,pinned?"Sabitlemeyi kaldır":"Sabitle");
   if(pinned)((DeckSymbol)pin.getCompoundDrawables()[1]).color(accent());
-  Button eye=a.iconButton(row,"CLIPHIDE:"+id,hidden?"EYE":"EYE_OFF",64,MainActivity.BG,hidden?"Metni göster":"Metni gizle");
-  Button remove=a.iconButton(row,"CLIPREMOVE:"+id,"TRASH",64,MainActivity.BG,"Pano kaydını kaldır");
-  for(Button b:new Button[]{pin,eye,remove})((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(a.dp(8),0,b==remove?a.dp(5):0,0);
+  Button eye=a.iconButton(row,"CLIPHIDE:"+id,hidden?"EYE":"EYE_OFF",size,MainActivity.BG,hidden?"Metni göster":"Metni gizle");
+  Button remove=a.iconButton(row,"CLIPREMOVE:"+id,"TRASH",size,MainActivity.BG,"Pano kaydını kaldır");
+  for(Button b:new Button[]{pin,eye,remove})((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(a.dp(a.phone?4:8),0,b==remove?a.dp(a.phone?2:5):0,0);
  }
 
  boolean outdated(boolean wasConnected,boolean launchersChanged){return !wasConnected||!listed.equals(signature());}

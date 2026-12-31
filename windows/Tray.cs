@@ -18,6 +18,7 @@ namespace UsbDeck {
   static volatile string detail="Bağlantı bekleniyor";
   static EventWaitHandle exitSignal;
   static Thread thread;
+  static PairForm pairing; // open at most once
   static string folder="", version="";
 
   /// <summary>True once the user chose Exit in the menu or Durdur.ps1 signalled the exit event.</summary>
@@ -62,6 +63,19 @@ namespace UsbDeck {
 
   static void Open(string file,string arguments){try{Process.Start(new ProcessStartInfo(file,arguments??""){UseShellExecute=true,WorkingDirectory=folder});}catch(Exception){}}
 
+  /// <summary>The paired devices, each with a way to remove it.</summary>
+  static void ListDevices(ToolStripMenuItem parent){
+   parent.DropDownItems.Clear();
+   foreach(WifiDevice device in WifiDevices.All()){
+    string key=device.Key,name=device.Name;
+    var item=new ToolStripMenuItem(name+(WifiDevices.IsBusy(key)?" · bağlı":""));
+    var remove=new ToolStripMenuItem("Kaldır");
+    remove.Click+=delegate{if(MessageBox.Show(name+" artık Wi-Fi ile bağlanamasın mı?","USB Deck",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)WifiDevices.Forget(key);};
+    item.DropDownItems.Add(remove);parent.DropDownItems.Add(item);
+   }
+   parent.Enabled=parent.DropDownItems.Count>0;
+  }
+
   static void Run(){
    Icon waiting=MakeIcon(false),linked=MakeIcon(true);
    var icon=new NotifyIcon{Icon=waiting,Text="USB Deck",Visible=true};
@@ -72,6 +86,9 @@ namespace UsbDeck {
    edit.Click+=delegate{Open(Path.Combine(folder,"Uygulamalar.exe"),null);};
    var keys=new ToolStripMenuItem("Kısayol tuşlarını düzenle");
    keys.Click+=delegate{Open(Path.Combine(folder,"Uygulamalar.exe"),"/kisayollar");};
+   var add=new ToolStripMenuItem("Telefon veya tablet ekle (Wi-Fi)…");
+   add.Click+=delegate{if(pairing!=null){pairing.Activate();return;}using(pairing=new PairForm())pairing.ShowDialog();pairing=null;};
+   var wifi=new ToolStripMenuItem("Wi-Fi cihazları");
    var log=new ToolStripMenuItem("Günlüğü aç");
    log.Click+=delegate{string path=Path.Combine(folder,"bridge.log");if(File.Exists(path))Open("notepad.exe","\""+path+"\"");};
    var startup=new ToolStripMenuItem("Windows açılınca başlat");
@@ -82,8 +99,8 @@ namespace UsbDeck {
    };
    var quit=new ToolStripMenuItem("Çıkış");
    quit.Click+=delegate{exitRequested=true;status.Text="Kapanıyor…";};
-   menu.Items.AddRange(new ToolStripItem[]{title,status,new ToolStripSeparator(),edit,keys,log,startup,new ToolStripSeparator(),quit});
-   menu.Opening+=delegate{startup.Checked=StartupEnabled;};
+   menu.Items.AddRange(new ToolStripItem[]{title,status,new ToolStripSeparator(),add,wifi,new ToolStripSeparator(),edit,keys,log,startup,new ToolStripSeparator(),quit});
+   menu.Opening+=delegate{startup.Checked=StartupEnabled;ListDevices(wifi);};
    icon.ContextMenuStrip=menu;
    icon.DoubleClick+=delegate{Open(Path.Combine(folder,"Uygulamalar.exe"),null);};
    bool shownConnected=false;string shownDetail=null;

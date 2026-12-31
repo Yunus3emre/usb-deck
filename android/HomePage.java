@@ -31,25 +31,28 @@ final class HomePage extends Page {
  int accent(){return 0xff5eead4;}
 
  void build(LinearLayout body,LinearLayout tools){
-  LinearLayout top=a.band(body,1.5f,0);
+  // A phone stacks the same cards in one scrolling column.
+  boolean phone=a.phone;LinearLayout column=body;
+  if(phone){scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);column=new LinearLayout(a);column.setOrientation(1);scroll.addView(column);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));}
+  LinearLayout top=phone?a.band(column,0,164):a.band(body,1.5f,0);
 
   // Now playing: artwork, title, artist, progress and the three transport buttons.
   LinearLayout player=a.card(top,1.6f);player.setOrientation(LinearLayout.HORIZONTAL);player.setGravity(Gravity.CENTER_VERTICAL);
-  cover=new ImageView(a);cover.setBackground(a.surface(MainActivity.BG));cover.setContentDescription("Albüm kapağı");player.addView(cover,new LinearLayout.LayoutParams(a.dp(150),a.dp(150)));
-  LinearLayout info=new LinearLayout(a);info.setOrientation(1);info.setPadding(a.dp(20),0,0,0);player.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+  cover=new ImageView(a);cover.setBackground(a.surface(MainActivity.BG));cover.setContentDescription("Albüm kapağı");player.addView(cover,new LinearLayout.LayoutParams(a.dp(phone?96:150),a.dp(phone?96:150)));
+  LinearLayout info=new LinearLayout(a);info.setOrientation(1);info.setPadding(a.dp(phone?14:20),0,0,0);if(phone)player.setPadding(a.dp(14),a.dp(8),a.dp(14),a.dp(8));player.addView(info,new LinearLayout.LayoutParams(0,-2,1));
   app=a.text(info,12,MainActivity.MUTED,1);
-  title=a.text(info,22,Color.WHITE,1);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-  artist=a.text(info,16,0xffcbd5e1,1);
-  bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,a.dp(6));bp.setMargins(0,a.dp(12),0,a.dp(4));info.addView(bar,bp);
+  title=a.text(info,phone?17:22,Color.WHITE,1);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+  artist=a.text(info,phone?14:16,0xffcbd5e1,1);
+  bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,a.dp(6));bp.setMargins(0,a.dp(phone?6:12),0,a.dp(phone?2:4));info.addView(bar,bp);
   LinearLayout times=new LinearLayout(a);info.addView(times,new LinearLayout.LayoutParams(-1,-2));
   elapsed=a.label("",12);elapsed.setTextColor(MainActivity.MUTED);elapsed.setGravity(Gravity.LEFT);times.addView(elapsed,new LinearLayout.LayoutParams(0,-2,1));
   length=a.label("",12);length.setTextColor(MainActivity.MUTED);length.setGravity(Gravity.RIGHT);times.addView(length,new LinearLayout.LayoutParams(0,-2,1));
-  LinearLayout controls=new LinearLayout(a);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,a.dp(62));cp.setMargins(-a.dp(5),a.dp(8),-a.dp(5),0);info.addView(controls,cp);
+  LinearLayout controls=new LinearLayout(a);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,a.dp(phone?50:62));cp.setMargins(-a.dp(5),a.dp(phone?4:8),-a.dp(5),0);info.addView(controls,cp);
   Button prev=a.button(controls,"","PREV",MainActivity.BG);play=a.button(controls,"","PLAY",MainActivity.BLUE);Button next=a.button(controls,"","NEXT",MainActivity.BG);
   a.symbol(prev,"PREV",24,true);a.symbol(next,"NEXT",24,true);prev.setContentDescription("Önceki parça");next.setContentDescription("Sonraki parça");play.setContentDescription("Oynat / duraklat");
 
   // Sound: level, − slider +, and the speaker and microphone switches.
-  LinearLayout sound=a.card(top,1);
+  LinearLayout sound=a.card(phone?a.band(column,0,216):top,1);
   a.section(sound,"SES").setPadding(0,0,0,0);
   a.levelLabel=a.label("",30);a.levelLabel.setTypeface(null,Typeface.BOLD);a.levelLabel.setGravity(Gravity.LEFT);sound.addView(a.levelLabel);
   LinearLayout levels=new LinearLayout(a);levels.setGravity(Gravity.CENTER_VERTICAL);sound.addView(levels,new LinearLayout.LayoutParams(-1,0,1));
@@ -57,22 +60,23 @@ final class HomePage extends Page {
   a.volumeSlider(levels);
   Button up=a.iconButton(levels,"UP","UP",56,MainActivity.BG,"Sesi artır");a.hold(up,"UP");a.audioButtons.add(up);
   LinearLayout toggles=new LinearLayout(a);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,a.dp(62));tp.setMargins(-a.dp(5),0,-a.dp(5),0);sound.addView(toggles,tp);
-  a.muteButton=a.button(toggles,"","MUTE",MainActivity.TILE);a.muteButton.setTextSize(16);a.audioButtons.add(a.muteButton);
-  a.micButton=a.button(toggles,"","MIC",MainActivity.TILE);a.micButton.setTextSize(16);
+  a.muteButton=a.button(toggles,"","MUTE",MainActivity.TILE);a.muteButton.setTextSize(phone?14:16);a.audioButtons.add(a.muteButton);
+  a.micButton=a.button(toggles,"","MIC",MainActivity.TILE);a.micButton.setTextSize(phone?14:16);
 
   // Computer load: the bar turns amber above 75 % and red above 90 %.
-  LinearLayout metrics=a.band(body,1,0);String[] titles={"İŞLEMCİ","EKRAN KARTI","RAM","DİSK","AĞ"};
+  LinearLayout metrics=phone?a.band(column,0,108):a.band(body,1,0);String[] titles={"İŞLEMCİ","EKRAN KARTI","RAM","DİSK","AĞ"};
   for(int i=0;i<TILES;i++){
-   LinearLayout tile=a.card(metrics,1);tile.setGravity(Gravity.CENTER_VERTICAL);
-   TextView caption=a.label(titles[i],13);caption.setTypeface(null,Typeface.BOLD);caption.setTextColor(COLORS[i]);caption.setGravity(Gravity.LEFT);tile.addView(caption);
-   values[i]=a.label("—",30);values[i].setTypeface(null,Typeface.BOLD);values[i].setGravity(Gravity.LEFT);tile.addView(values[i]);
+   if(phone&&i==3)metrics=a.band(column,0,108); // three, then two
+   LinearLayout tile=a.card(metrics,1);tile.setGravity(Gravity.CENTER_VERTICAL);if(phone)tile.setPadding(a.dp(12),a.dp(8),a.dp(12),a.dp(8));
+   TextView caption=a.label(titles[i],phone?11:13);caption.setSingleLine(true);caption.setTypeface(null,Typeface.BOLD);caption.setTextColor(COLORS[i]);caption.setGravity(Gravity.LEFT);tile.addView(caption);
+   values[i]=a.label("—",phone?23:30);values[i].setSingleLine(true);values[i].setTypeface(null,Typeface.BOLD);values[i].setGravity(Gravity.LEFT);tile.addView(values[i]);
    meters[i]=meter(i);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,a.dp(6));mp.setMargins(0,a.dp(6),0,a.dp(6));tile.addView(meters[i],mp);
-   details[i]=a.text(tile,12,MainActivity.MUTED,1);
+   details[i]=a.text(tile,phone?11:12,MainActivity.MUTED,1);
   }
 
-  LinearLayout quick=a.band(body,.62f,0);
+  LinearLayout quick=phone?a.band(column,0,60):a.band(body,.62f,0);
   String[][] actions={{"Ekran alıntısı","SHOT"},{"Görev Yöneticisi","TASKMGR"},{"Bilgisayarı kilitle","LOCK"},{"Ses çıkışı","PAGE:"+MainActivity.SOUND}};
-  for(String[] action:actions){Button b=a.button(quick,action[0],action[1],MainActivity.TILE);b.setTextSize(16);a.symbol(b,action[1],22,false);}
+  for(String[] action:actions){if(phone&&quick.getChildCount()==2)quick=a.band(column,0,60);Button b=a.button(quick,action[0],action[1],MainActivity.TILE);b.setTextSize(phone?14:16);a.symbol(b,action[1],22,false);}
  }
 
  // A thin bar whose fill colour can change (Android 4.4 has no progress tint).
@@ -96,7 +100,7 @@ final class HomePage extends Page {
   boolean has=a.connected&&a.media!=null,playing=has&&a.media.optBoolean("Playing");
   String name=has?a.media.optString("Title"):"";
   MainActivity.put(app,has?a.media.optString("App").toUpperCase(new Locale("tr","TR")):"");
-  MainActivity.put(title,!a.connected?"USB bağlantısı bekleniyor":!has?"Şu anda çalan bir şey yok":name.length()>0?name:"Bilinmeyen parça");
+  MainActivity.put(title,!a.connected?"Bilgisayar bağlantısı bekleniyor":!has?"Şu anda çalan bir şey yok":name.length()>0?name:"Bilinmeyen parça");
   MainActivity.put(artist,has?a.media.optString("Artist"):a.connected?"Bilgisayarda müzik veya video başlat":"");
   int duration=has?a.media.optInt("Duration",-1):-1;
   if(duration>0&&a.mediaPos>=0){
@@ -116,7 +120,7 @@ final class HomePage extends Page {
   boolean fresh=a.connected&&a.computer.optLong("SampleTime")>0&&SystemClock.elapsedRealtime()-a.computerReceived<8000;
   String[] keys={"Cpu","Gpu","Ram","Disk"};
   for(int i=0;i<TILES;i++){
-   int value=-1;String shown="—",detail=!a.connected?"USB bağlantısı bekleniyor":"Veri bekleniyor…";
+   int value=-1;String shown="—",detail=!a.connected?"Bağlantı bekleniyor":"Veri bekleniyor…";
    if(fresh&&i<NETWORK){double raw=a.computer.optDouble(keys[i],-1);value=raw<0?-1:(int)Math.round(raw);if(value>=0)shown="%"+value;}
    if(fresh){
     if(i==0)detail=a.computer.optString("CpuName").trim().replaceAll("\\s+"," ");

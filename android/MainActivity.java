@@ -30,7 +30,7 @@ import org.json.*;
  * USB Deck's only activity: the connection to the Windows bridge, the state it sends, and the frame around the
  * pages (navigation rail on the left, one header line). Each page lives in its own class; see Page.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements WifiServer.Host {
  // The palette: dark surfaces, BLUE for what is selected or primary, RED for what is switched off, and each page's
  // own accent (Page.accent) for its tab, header icon and captions.
  static final int BG=0xff10161f,RAIL=0xff0b1017,TILE=0xff1c2735,BLUE=0xff244666,GREEN=0xff82cfb0,RED=0xff63343f,AMBER=0xfffbbf24,ACCENT=0xff9accff,MUTED=0xff9aaabb;
@@ -38,11 +38,16 @@ public class MainActivity extends Activity {
  // sends the computer and media state for Home (6) and the clipboard previews for Clipboard (7).
  static final int SOUND=0,LAUNCH=3,HOME=6,CLIPS=7;
 
+ /** A phone: upright, the tabs at the bottom, one column. A tablet (600 dp and wider): the landscape deck. */
+ boolean phone;
  private volatile boolean running=true;
  volatile boolean connected=false;
+ private volatile boolean overWifi=false; // which link the current connection uses
  private volatile String linkNote=null; // why the last connection was refused, shown while disconnected
  private volatile ServerSocket server;
  private volatile Socket client;
+ private WifiServer wifi;
+ private volatile Link session;private final Object sessionLock=new Object(); // the one connection being served
  private volatile int view=HOME; // the open page's id, reported to the bridge by the serving thread
  final Handler handler=new Handler();
  private final ArrayBlockingQueue<String> commands=new ArrayBlockingQueue<String>(16);
@@ -69,6 +74,7 @@ public class MainActivity extends Activity {
  private final ArrayList<View> tabs=new ArrayList<View>();private final ArrayList<TextView> tabLabels=new ArrayList<TextView>();private final ArrayList<DeckSymbol> tabIcons=new ArrayList<DeckSymbol>();
  private TextView status,pageTitle,clock,date;private ImageView pageIcon;private LinearLayout body,pageTools;
  // Shown over the page while there is no connection; it waits a moment so a quick reconnect does not flash it.
+ private static final String SHOW_CODE="Eşleştirme kodunu göster";private TextView pairingCode;private Button pairingButton;
  private LinearLayout offline;private View offlineRing;private TextView offlineReason;private android.animation.ObjectAnimator pulse;private long offlineSince=SystemClock.elapsedRealtime();
  // Program icons for the Sound page's app list, by the id the bridge gives them.
  private final HashMap<String,Bitmap> programIcons=new HashMap<String,Bitmap>();
@@ -83,55 +89,63 @@ public class MainActivity extends Activity {
 
  public void onCreate(Bundle state){
   super.onCreate(state);
+  phone=getResources().getConfiguration().smallestScreenWidthDp<600;
+  setRequestedOrientation(phone?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
   // The bridge opens the app when the tablet is plugged in: wake the screen and show above a swipe lock screen.
-  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON|WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+  // Not on a phone, which is carried around: a locked phone must not control the computer.
+  if(!phone)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON|WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
   // "page" and "favorites" were saved by versions before 7.5; the app always opens on Home.
   getPreferences(0).edit().remove("page").remove("favorites").apply();
   clockOffset=getPreferences(0).getLong("clockOffset",0);
   pages=new Page[]{new HomePage(this),new SoundPage(this),new LaunchPage(this),new ClipboardPage(this)};
 
   FrameLayout shell=new FrameLayout(this);
-  LinearLayout root=new LinearLayout(this);root.setBackgroundColor(BG);shell.addView(root,new FrameLayout.LayoutParams(-1,-1));
-  // Navigation rail: in landscape the height is what is scarce, so the tabs sit on the left.
-  LinearLayout rail=new LinearLayout(this);rail.setOrientation(1);rail.setGravity(Gravity.CENTER_HORIZONTAL);rail.setBackgroundColor(RAIL);rail.setPadding(dp(10),dp(20),dp(10),dp(14));
-  root.addView(rail,new LinearLayout.LayoutParams(dp(112),-1));
-  TextView brand=label("USB DECK",12);brand.setTypeface(null,Typeface.BOLD);brand.setTextColor(ACCENT);rail.addView(brand);
-  TextView version=label("v"+appVersion(),11);version.setTextColor(MUTED);version.setPadding(0,dp(2),0,dp(26));rail.addView(version);
+  LinearLayout root=new LinearLayout(this);root.setOrientation(phone?1:0);root.setBackgroundColor(BG);shell.addView(root,new FrameLayout.LayoutParams(-1,-1));
+  // Navigation rail: in landscape the height is what is scarce, so the tabs sit on the left; on a phone, below.
+  LinearLayout rail=new LinearLayout(this);rail.setOrientation(phone?0:1);rail.setGravity(Gravity.CENTER_HORIZONTAL);rail.setBackgroundColor(RAIL);
+  if(phone)rail.setPadding(dp(6),dp(6),dp(6),dp(6));
+  else{
+   rail.setPadding(dp(10),dp(20),dp(10),dp(14));root.addView(rail,new LinearLayout.LayoutParams(dp(112),-1));
+   TextView brand=label("USB DECK",12);brand.setTypeface(null,Typeface.BOLD);brand.setTextColor(ACCENT);rail.addView(brand);
+   TextView version=label("v"+appVersion(),11);version.setTextColor(MUTED);version.setPadding(0,dp(2),0,dp(26));rail.addView(version);
+  }
   for(final Page page:pages){
    LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);tab.setGravity(Gravity.CENTER);tab.setContentDescription(page.title());
-   ImageView icon=new ImageView(this);DeckSymbol symbol=new DeckSymbol(page.icon());icon.setImageDrawable(symbol);tab.addView(icon,new LinearLayout.LayoutParams(dp(26),dp(26)));
-   TextView name=label(page.title(),12);name.setPadding(0,dp(8),0,0);tab.addView(name);
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(92));p.setMargins(0,0,0,dp(10));rail.addView(tab,p);
+   ImageView icon=new ImageView(this);DeckSymbol symbol=new DeckSymbol(page.icon());icon.setImageDrawable(symbol);tab.addView(icon,new LinearLayout.LayoutParams(dp(phone?22:26),dp(phone?22:26)));
+   TextView name=label(page.title(),phone?11:12);name.setPadding(0,dp(phone?5:8),0,0);name.setSingleLine(true);tab.addView(name);
+   LinearLayout.LayoutParams p=phone?new LinearLayout.LayoutParams(0,dp(58),1):new LinearLayout.LayoutParams(-1,dp(92));if(phone)p.setMargins(dp(2),0,dp(2),0);else p.setMargins(0,0,0,dp(10));rail.addView(tab,p);
    tabs.add(tab);tabLabels.add(name);tabIcons.add(symbol);
    tab.setOnClickListener(new View.OnClickListener(){public void onClick(View v){open(page);}});
   }
-  // The power button sits at the foot of the rail, away from the pages.
-  rail.addView(new View(this),new LinearLayout.LayoutParams(1,0,1));
+  // The power button sits at the foot of the rail, away from the pages (on a phone, last in the row).
+  if(!phone)rail.addView(new View(this),new LinearLayout.LayoutParams(1,0,1));
   LinearLayout powerTab=new LinearLayout(this);powerTab.setOrientation(1);powerTab.setGravity(Gravity.CENTER);powerTab.setContentDescription("Güç");
   android.graphics.drawable.StateListDrawable pressed=new android.graphics.drawable.StateListDrawable();pressed.addState(new int[]{android.R.attr.state_pressed},panel(mix(RAIL,Color.WHITE,.08f),RAIL));powerTab.setBackground(pressed);
-  ImageView powerIcon=new ImageView(this);powerIcon.setImageDrawable(new DeckSymbol("POWER").color(MUTED));powerTab.addView(powerIcon,new LinearLayout.LayoutParams(dp(26),dp(26)));
-  TextView powerName=label("Güç",12);powerName.setTextColor(MUTED);powerName.setPadding(0,dp(8),0,0);powerTab.addView(powerName);
-  rail.addView(powerTab,new LinearLayout.LayoutParams(-1,dp(86)));
+  ImageView powerIcon=new ImageView(this);powerIcon.setImageDrawable(new DeckSymbol("POWER").color(MUTED));powerTab.addView(powerIcon,new LinearLayout.LayoutParams(dp(phone?22:26),dp(phone?22:26)));
+  TextView powerName=label("Güç",phone?11:12);powerName.setTextColor(MUTED);powerName.setPadding(0,dp(phone?5:8),0,0);powerTab.addView(powerName);
+  rail.addView(powerTab,phone?new LinearLayout.LayoutParams(0,dp(58),1):new LinearLayout.LayoutParams(-1,dp(86)));
   powerTab.setOnClickListener(new View.OnClickListener(){public void onClick(View v){showPower();}});
 
-  LinearLayout main=new LinearLayout(this);main.setOrientation(1);main.setPadding(dp(22),dp(14),dp(22),dp(16));root.addView(main,new LinearLayout.LayoutParams(0,-1,1));
+  LinearLayout main=new LinearLayout(this);main.setOrientation(1);
+  if(phone){main.setPadding(dp(12),dp(10),dp(12),dp(6));root.addView(main,new LinearLayout.LayoutParams(-1,0,1));root.addView(rail,new LinearLayout.LayoutParams(-1,-2));}
+  else{main.setPadding(dp(22),dp(14),dp(22),dp(16));root.addView(main,new LinearLayout.LayoutParams(0,-1,1));}
   // One header line: page title, the page's own tools, the computer's clock and the connection.
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(4),0,0,dp(14));main.addView(header);
-  pageIcon=new ImageView(this);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(28),dp(28));ip.setMargins(0,0,dp(14),0);header.addView(pageIcon,ip);
-  pageTitle=label("",26);pageTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));pageTitle.setGravity(Gravity.LEFT);header.addView(pageTitle,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(4),0,0,dp(phone?8:14));if(phone)header.setMinimumHeight(dp(56));main.addView(header);
+  pageIcon=new ImageView(this);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(phone?24:28),dp(phone?24:28));ip.setMargins(0,0,dp(phone?10:14),0);header.addView(pageIcon,ip);
+  pageTitle=label("",phone?21:26);pageTitle.setSingleLine(true);pageTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));pageTitle.setGravity(Gravity.LEFT);header.addView(pageTitle,new LinearLayout.LayoutParams(0,-2,1));
   pageTools=new LinearLayout(this);pageTools.setGravity(Gravity.CENTER_VERTICAL);header.addView(pageTools);
   powerPill=label("",15);powerPill.setTypeface(null,Typeface.BOLD);powerPill.setTextColor(0xfffca5a5);powerPill.setPadding(dp(18),dp(10),dp(18),dp(10));powerPill.setVisibility(View.GONE);
   GradientDrawable alarm=new GradientDrawable();alarm.setColor(mix(BG,0xfff87171,.18f));alarm.setStroke(dp(1),mix(BG,0xfff87171,.6f));alarm.setCornerRadius(dp(22));powerPill.setBackground(alarm);
-  LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-2,-2);pp.setMargins(dp(14),0,0,0);header.addView(powerPill,pp);
+  LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(phone?-1:-2,-2);if(phone){pp.setMargins(dp(5),0,dp(5),dp(8));main.addView(powerPill,pp);}else{pp.setMargins(dp(14),0,0,0);header.addView(powerPill,pp);}
   powerPill.setOnClickListener(new View.OnClickListener(){public void onClick(View v){send("POWER:CANCEL");message("Kapatma iptal edildi.");}});
   micBadge=new ImageView(this);micBadge.setPadding(dp(11),dp(11),dp(11),dp(11));micBadge.setVisibility(View.GONE);
-  LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(46),dp(46));mp.setMargins(dp(16),0,0,0);header.addView(micBadge,mp);
+  LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(phone?44:46),dp(phone?44:46));mp.setMargins(dp(phone?10:16),0,dp(phone?10:0),0);header.addView(micBadge,mp);
   micBadge.setOnClickListener(new View.OnClickListener(){public void onClick(View v){send("MIC");}});
-  LinearLayout time=new LinearLayout(this);time.setOrientation(1);time.setPadding(dp(22),0,dp(18),0);header.addView(time);
+  LinearLayout time=new LinearLayout(this);time.setOrientation(1);time.setPadding(dp(22),0,dp(18),0);if(!phone)header.addView(time); // a phone shows its own clock
   time.setContentDescription("Saat modu");time.setOnClickListener(new View.OnClickListener(){public void onClick(View v){showNight();}});
   clock=label("",24);clock.setGravity(Gravity.RIGHT);time.addView(clock);
   date=label("",11);date.setTextColor(MUTED);date.setGravity(Gravity.RIGHT);time.addView(date);
-  status=label("",13);status.setPadding(dp(16),dp(9),dp(16),dp(9));header.addView(status);
+  status=label("",phone?12:13);status.setPadding(dp(phone?11:16),dp(phone?7:9),dp(phone?11:16),dp(phone?7:9));header.addView(status);
   FrameLayout stage=new FrameLayout(this);main.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
   body=new LinearLayout(this);body.setOrientation(1);stage.addView(body,new FrameLayout.LayoutParams(-1,-1));
   buildOffline(stage);
@@ -162,19 +176,30 @@ public class MainActivity extends Activity {
  private void buildOffline(FrameLayout stage){
   offline=new LinearLayout(this);offline.setOrientation(1);offline.setGravity(Gravity.CENTER);offline.setBackgroundColor(BG);offline.setClickable(true);offline.setVisibility(View.GONE);
   stage.addView(offline,new FrameLayout.LayoutParams(-1,-1));
-  ImageView ring=new ImageView(this);ring.setImageDrawable(new DeckSymbol("USB").color(ACCENT));ring.setPadding(dp(38),dp(38),dp(38),dp(38));
+  int size=phone?92:120,inset=phone?24:30;
+  ImageView ring=new ImageView(this);ring.setImageDrawable(new DeckSymbol(phone?"WIFI":"USB").color(ACCENT));ring.setPadding(dp(inset),dp(inset),dp(inset),dp(inset));
   GradientDrawable circle=new GradientDrawable();circle.setShape(GradientDrawable.OVAL);circle.setColor(mix(BG,ACCENT,.08f));circle.setStroke(dp(2),mix(BG,ACCENT,.6f));ring.setBackground(circle);
-  offline.addView(ring,new LinearLayout.LayoutParams(dp(150),dp(150)));offlineRing=ring;
+  offline.addView(ring,new LinearLayout.LayoutParams(dp(size),dp(size)));if(phone&&getResources().getConfiguration().screenHeightDp<700)ring.setVisibility(View.GONE);offlineRing=ring;
   pulse=android.animation.ObjectAnimator.ofFloat(ring,"alpha",1f,.35f);pulse.setDuration(1100);pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-  TextView title=label("Bilgisayar bekleniyor",30);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setPadding(0,dp(26),0,dp(8));offline.addView(title);
-  offlineReason=label("",17);offlineReason.setTextColor(MUTED);offline.addView(offlineReason);
-  LinearLayout steps=new LinearLayout(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(1000),dp(130));sp.setMargins(0,dp(34),0,dp(22));offline.addView(steps,sp);
-  String[][] texts={{"Kabloyu tak","Tableti veri aktarabilen bir USB kablosuyla bilgisayara bağla."},{"Yardımcıyı başlat","Bilgisayarda USB Deck'i aç; simgesi saatin yanında görünür."},{"USB hata ayıklama","Tablette Geliştirici seçenekleri › USB hata ayıklama açık olmalı."}};
+  TextView title=label("Bilgisayar bekleniyor",phone?24:30);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setPadding(0,dp(phone?16:22),0,dp(6));offline.addView(title);
+  offlineReason=label("",phone?14:17);offlineReason.setTextColor(MUTED);offline.addView(offlineReason);
+  LinearLayout steps=new LinearLayout(this);steps.setOrientation(phone?1:0);LinearLayout.LayoutParams sp=phone?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(dp(1000),dp(130));sp.setMargins(0,dp(phone?16:26),0,dp(phone?10:18));offline.addView(steps,sp);
+  String[] start={"Yardımcıyı başlat","Bilgisayarda USB Deck'i aç; simgesi saatin yanında görünür."};
+  String[][] texts=phone?new String[][]{{"Aynı ağa bağlan","Telefon, bilgisayarla aynı modemin Wi-Fi ağında olsun."},start,{"Bir kez eşleştir","O simgeye sağ tıkla, “Telefon veya tablet ekle”yi seç ve aşağıdaki kodu yaz."}}
+   :new String[][]{start,{"Kabloyu tak","USB kablosuyla bilgisayara bağla. Tablette USB hata ayıklama açık olmalı."},{"Ya da Wi-Fi kullan","Aynı ağda, simgeye sağ tıkla › Telefon veya tablet ekle; aşağıdaki kodu yaz."}};
   for(int i=0;i<texts.length;i++){
-   LinearLayout c=card(steps,1);
-   TextView head=label((i+1)+"  "+texts[i][0],18);head.setTypeface(null,Typeface.BOLD);head.setTextColor(ACCENT);head.setGravity(Gravity.LEFT);c.addView(head);
-   TextView line=text(c,15,0xffcbd5e1,3);line.setText(texts[i][1]);line.setPadding(0,dp(10),0,0);
+   LinearLayout c=card(steps,1);if(phone){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(5),dp(4),dp(5),dp(4));c.setLayoutParams(p);c.setPadding(dp(16),dp(10),dp(16),dp(11));}
+   TextView head=label((i+1)+"  "+texts[i][0],phone?16:18);head.setTypeface(null,Typeface.BOLD);head.setTextColor(ACCENT);head.setGravity(Gravity.LEFT);c.addView(head);
+   TextView line=text(c,phone?14:15,0xffcbd5e1,3);line.setText(texts[i][1]);line.setPadding(0,dp(phone?3:10),0,0);
   }
+  // The pairing code gives access to the computer's deck, so it only shows when asked for.
+  final TextView code=label("",phone?23:28);code.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);code.setVisibility(View.GONE);code.setPadding(0,dp(4),0,dp(8));offline.addView(code);pairingCode=code;
+  final Button show=new DeckButton(this);show.setText(SHOW_CODE);show.setTextSize(16);show.setTextColor(Color.WHITE);show.setBackground(surface(BLUE));show.setPadding(dp(22),0,dp(22),0);pairingButton=show;
+  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(50));cp.setMargins(0,0,0,dp(14));offline.addView(show,cp);
+  show.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+   boolean on=code.getVisibility()!=View.VISIBLE;String c=UsbKey.code(MainActivity.this);
+   code.setText(on?c.substring(0,4)+"-"+c.substring(4,8)+"-"+c.substring(8,12)+"-"+c.substring(12):"");code.setVisibility(on?View.VISIBLE:View.GONE);show.setText(on?"Kodu gizle":SHOW_CODE);
+  }});
   TextView foot=label("Bağlantı kurulunca bu ekran kendiliğinden kapanır.",13);foot.setTextColor(MUTED);offline.addView(foot);
  }
  /** Shows the waiting screen once the link has been down for a moment, and hides it as soon as it is back. */
@@ -183,7 +208,7 @@ public class MainActivity extends Activity {
   if(show)offlineReason.setText(linkNote!=null?linkNote:"Bilgisayardaki USB Deck yardımcısından henüz bağlantı gelmedi.");
   if(show==(offline.getVisibility()==View.VISIBLE))return;
   offline.setVisibility(show?View.VISIBLE:View.GONE);
-  if(show)pulse.start();else{pulse.cancel();offlineRing.setAlpha(1f);}
+  if(show)pulse.start();else{pulse.cancel();offlineRing.setAlpha(1f);pairingCode.setText("");pairingCode.setVisibility(View.GONE);pairingButton.setText(SHOW_CODE);}
  }
 
  // ---- Power panel -------------------------------------------------------------------------------------
@@ -193,25 +218,26 @@ public class MainActivity extends Activity {
   shell.addView(powerPanel,new FrameLayout.LayoutParams(-1,-1));
   powerPanel.setOnClickListener(new View.OnClickListener(){public void onClick(View v){hidePower();}}); // a tap beside the card closes it
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(30),dp(26),dp(30),dp(24));card.setBackground(panel(TILE,TILE));card.setClickable(true);
-  powerPanel.addView(card,new FrameLayout.LayoutParams(dp(860),-2,Gravity.CENTER));
+  FrameLayout.LayoutParams place=new FrameLayout.LayoutParams(phone?-1:dp(860),-2,Gravity.CENTER);if(phone){place.setMargins(dp(12),0,dp(12),0);card.setPadding(dp(18),dp(20),dp(18),dp(18));}powerPanel.addView(card,place);
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);card.addView(head);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new DeckSymbol("POWER").color(0xfff87171));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(30),dp(30));ip.setMargins(0,0,dp(14),0);head.addView(icon,ip);
-  TextView title=label("Bilgisayarın gücü",26);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));head.addView(title);
+  TextView title=label("Bilgisayarın gücü",phone?21:26);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));head.addView(title);
   powerNote=text(card,16,MUTED,2);powerNote.setPadding(0,dp(8),0,0);
-  LinearLayout choices=new LinearLayout(this);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(150));cp.setMargins(-dp(5),dp(22),-dp(5),0);card.addView(choices,cp);
+  LinearLayout choices=null; // one row of four, or two rows of two on a phone
   String[][] items={{"Kilitle","LOCK","LOCK"},{"Uyku","SLEEP","MOON"},{"Yeniden başlat","RESTART","RESTART"},{"Kapat","SHUTDOWN","POWER"}};
   for(final String[] item:items){
-   Button b=new DeckButton(this);b.setText(item[0]);b.setTextSize(18);b.setTextColor(Color.WHITE);b.setBackground(surface(item[1].equals("SHUTDOWN")?RED:BG));symbol(b,item[2],34,true);
+   if(choices==null||(phone&&choices.getChildCount()==2)){int above=choices==null?phone?16:22:10;choices=new LinearLayout(this);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(phone?104:150));cp.setMargins(-dp(5),dp(above),-dp(5),0);card.addView(choices,cp);}
+   Button b=new DeckButton(this);b.setText(item[0]);b.setTextSize(phone?16:18);b.setTextColor(Color.WHITE);b.setBackground(surface(item[1].equals("SHUTDOWN")?RED:BG));symbol(b,item[2],34,true);
    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);bp.setMargins(dp(5),0,dp(5),0);choices.addView(b,bp);powerButtons.add(b);
    b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){choosePower(item[1]);}});
   }
   powerConfirm=new LinearLayout(this);powerConfirm.setOrientation(1);powerConfirm.setVisibility(View.GONE);powerConfirm.setPadding(0,dp(22),0,0);card.addView(powerConfirm);
-  powerQuestion=text(powerConfirm,21,Color.WHITE,1);powerDetail=text(powerConfirm,15,MUTED,2);powerDetail.setPadding(0,dp(6),0,0);
+  powerQuestion=text(powerConfirm,phone?18:21,Color.WHITE,phone?2:1);powerDetail=text(powerConfirm,phone?14:15,MUTED,phone?4:2);powerDetail.setPadding(0,dp(6),0,0);
   LinearLayout answers=new LinearLayout(this);answers.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(64));ap.setMargins(0,dp(16),-dp(5),0);powerConfirm.addView(answers,ap);
   Button no=new DeckButton(this);no.setText("Vazgeç");no.setTextSize(17);no.setTextColor(Color.WHITE);no.setBackground(surface(BG));
-  answers.addView(no,new LinearLayout.LayoutParams(dp(200),-1));no.setOnClickListener(new View.OnClickListener(){public void onClick(View v){powerConfirm.setVisibility(View.GONE);}});
+  answers.addView(no,phone?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(dp(200),-1));no.setOnClickListener(new View.OnClickListener(){public void onClick(View v){powerConfirm.setVisibility(View.GONE);}});
   powerYes=new DeckButton(this);powerYes.setTextSize(17);powerYes.setTextColor(Color.WHITE);powerYes.setBackground(surface(RED));
-  LinearLayout.LayoutParams yp=new LinearLayout.LayoutParams(dp(280),-1);yp.setMargins(dp(10),0,dp(5),0);answers.addView(powerYes,yp);
+  LinearLayout.LayoutParams yp=phone?new LinearLayout.LayoutParams(0,-1,1.4f):new LinearLayout.LayoutParams(dp(280),-1);yp.setMargins(dp(10),0,dp(5),0);answers.addView(powerYes,yp);
   powerYes.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
    String choice=powerChoice;if(choice==null||!connected)return;send("POWER:"+choice);hidePower();
    message(choice.equals("SLEEP")?"Bilgisayar uyku moduna geçiyor.":choice.equals("RESTART")?"Bilgisayar 20 saniye içinde yeniden başlayacak.":"Bilgisayar 20 saniye içinde kapanacak.");
@@ -232,7 +258,7 @@ public class MainActivity extends Activity {
   for(Button b:powerButtons){b.setEnabled(connected);b.setAlpha(connected?1f:.4f);}
   powerYes.setEnabled(connected);
   if(!connected)powerConfirm.setVisibility(View.GONE);
-  put(powerNote,!connected?"USB bağlantısı yok; bağlantı gelince kullanılabilir.":power!=null?"Bir kapatma zaten sürüyor; başlıktaki kırmızı düğmeyle iptal edebilirsin.":"Bilgisayar için ne yapılsın?");
+  put(powerNote,!connected?"Bilgisayar bağlantısı yok; bağlantı gelince kullanılabilir.":power!=null?"Bir kapatma zaten sürüyor; başlıktaki kırmızı düğmeyle iptal edebilirsin.":"Bilgisayar için ne yapılsın?");
  }
 
  // ---- Clock mode --------------------------------------------------------------------------------------
@@ -255,6 +281,7 @@ public class MainActivity extends Activity {
  private void hideNight(){night.setVisibility(View.GONE);dim(false);lastTouch=SystemClock.elapsedRealtime();}
  private void dim(boolean on){WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=on?.08f:WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;getWindow().setAttributes(p);}
  private void tickNight(){
+  if(phone)return; // it sleeps like any other app
   if(night.getVisibility()!=View.VISIBLE){if(SystemClock.elapsedRealtime()-lastTouch>NIGHT_AFTER)showNight();return;}
   Locale tr=new Locale("tr","TR");long millis=System.currentTimeMillis()+clockOffset;Date now=new Date(millis);
   put(nightClock,new SimpleDateFormat("HH:mm",tr).format(now));put(nightDate,new SimpleDateFormat("d MMMM EEEE",tr).format(now));
@@ -294,7 +321,7 @@ public class MainActivity extends Activity {
  /** Brings the shared controls and the open page in step with the state. */
  void refresh(){
   int tone=connected?GREEN:AMBER;
-  put(status,connected?"● USB bağlı":"○ Bağlantı yok");status.setTextColor(tone);
+  put(status,connected?(overWifi?"● Wi-Fi bağlı":"● USB bağlı"):"○ Bağlantı yok");status.setTextColor(tone);
   if(!Integer.valueOf(tone).equals(status.getTag())){status.setTag(tone);GradientDrawable pill=new GradientDrawable();pill.setColor(mix(BG,tone,.12f));pill.setStroke(dp(1),mix(BG,tone,.45f));pill.setCornerRadius(dp(20));status.setBackground(pill);}
   showOffline();
   boolean micShown=connected&&mic>=0;micBadge.setVisibility(micShown?View.VISIBLE:View.GONE);
@@ -504,6 +531,24 @@ public class MainActivity extends Activity {
   if(answer==null||!answer.startsWith("AUTH5|")||!UsbKey.matches(answer.substring(6),UsbKey.proof(key,"client",clientNonce,serverNonce))){linkNote="Bağlantı doğrulanamadı";return false;}
   return true;
  }
+ /**
+  * Exchanges state and commands with the bridge until the link ends. Only one link is served at a time: a newly
+  * verified one ends the other, so plugging the cable in takes over from Wi-Fi at once.
+  */
+ @Override public void converse(Link link,boolean throughWifi){
+  Link old=session;if(old!=null)try{old.close();}catch(IOException ignored){}
+  synchronized(sessionLock){
+   session=link;overWifi=throughWifi;linkNote=null;
+   try{
+    String line;
+    while(running&&(line=link.read())!=null){
+     if(!line.startsWith("POLL4|"))break;
+     receive(line);String command=commands.poll();link.write("VIEW:"+view+"|"+(command==null?"NONE":command));
+    }
+   }catch(IOException ignored){}finally{session=null;disconnected();}
+  }
+ }
+ /** The USB link: adb forwards the bridge's connection to this port, which listens on the tablet itself only. */
  private void serve(){
   try{
    server=new ServerSocket(18765,1,InetAddress.getByName("127.0.0.1"));
@@ -512,17 +557,14 @@ public class MainActivity extends Activity {
      client=server.accept();client.setSoTimeout(4000);
      BufferedReader in=new BufferedReader(new InputStreamReader(client.getInputStream(),"UTF-8"));
      PrintWriter out=new PrintWriter(new OutputStreamWriter(client.getOutputStream(),"UTF-8"),true);
-     if(!authenticate(in,out))continue;
-     linkNote=null;
-     String line;
-     while(running&&(line=in.readLine())!=null){
-      if(!line.startsWith("POLL4|"))break;
-      receive(line);String command=commands.poll();out.println("VIEW:"+view+"|"+(command==null?"NONE":command));if(out.checkError())break;
-     }
-    }catch(IOException ignored){}finally{disconnected();try{if(client!=null)client.close();}catch(IOException ignored){}}
+     if(authenticate(in,out))converse(new Link.Usb(client,in,out),false);
+    }catch(IOException ignored){}finally{try{if(client!=null)client.close();}catch(IOException ignored){}}
    }
   }catch(IOException e){runOnUiThread(new Runnable(){public void run(){status.setText("Uygulamayı yeniden açın");}});}
  }
+ // The network port is open only while the app is on the screen, so a phone in a pocket neither listens nor drains.
+ protected void onStart(){super.onStart();wifi=new WifiServer(this,this);wifi.start();}
+ protected void onStop(){wifi.stop();super.onStop();}
  protected void onPause(){stopHold();commands.clear();super.onPause();}
  protected void onDestroy(){running=false;stopHold();try{if(client!=null)client.close();}catch(Exception ignored){}try{if(server!=null)server.close();}catch(Exception ignored){}super.onDestroy();}
 }

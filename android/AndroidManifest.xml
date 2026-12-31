@@ -1,8 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.usbses" android:versionCode="22" android:versionName="7.9">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.usbses" android:versionCode="23" android:versionName="8.0">
  <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="28"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <!-- Wi-Fi link: hear the bridge's search (broadcast) and keep the radio awake during a connection. -->
+ <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+ <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <application android:label="USB Deck" android:theme="@android:style/Theme.Holo.NoActionBar" android:allowBackup="false">
-  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">
+  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
   <!-- The USB key for the Windows bridge. DUMP is held by the adb shell and cannot be granted to an installed app. -->
